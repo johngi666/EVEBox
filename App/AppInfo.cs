@@ -30,7 +30,7 @@ namespace EVEBox.App
         /// <summary>
         /// 更新日期
         /// </summary>
-        public const string ReleaseDate = "2026年10月7日";
+        public const string ReleaseDate = "2026年10月21日";
         /// <summary>
         /// 项目主页（Gitee）
         /// </summary>
