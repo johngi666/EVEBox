@@ -9,18 +9,16 @@ namespace EVEBox.App
         /// <summary>
         /// 当前版本号（发布时修改此处即可）
         /// </summary>
-        public const string Version = "v6.17";
+        public const string Version = "v6.18";
 
         /// <summary>
         /// 更新内容（每行用 \n 换行）
         /// </summary>
         public const string ReleaseNotes =
-            "   - 新增隐私模式开关（标题栏右侧）：开启后用户/角色ID只显示前4位，用户备注与角色名全部遮蔽，" +
-            "适合截图录屏；功能不受限制，配置同步照常使用\n" +
-            "   - 隐私模式状态会记住，下次启动保持上次选择；只影响显示，不改动任何文件与配置数据\n" +
-            "   - 修复星系间距查询的拼音首字母检索：输入 jt、sbsj 等首字母匹配不到中文星系名的问题\n" +
-            "   - 修复「装配方案导入」「配置方案导入」的内置模板加载不出来（模板列表空白）\n" +
-            "   - 启动流程优化：去掉重复执行的操作，操作日志不再记录每次开机的过程噪音";
+            "   - 新增聊天记录清理：按角色勾选、保留最近 N 天，超期的日志文件送进回收站（可还原）\n" +
+            "   - 备份还原：还原单个角色的配置文件不再要求关闭 EVE 客户端，直接还原即可\n" +
+            "   - 修复整个文件夹备份还原时，选「否」实际没有取消的问题\n" +
+            "   - 单个配置文件被客户端占用时，提示改成可直接照做的中文说明";
 
         /// <summary>
         /// 主程序标准文件名（与 csproj 的 AssemblyName 保持一致）
@@ -30,7 +28,7 @@ namespace EVEBox.App
         /// <summary>
         /// 更新日期
         /// </summary>
-        public const string ReleaseDate = "2026年10月21日";
+        public const string ReleaseDate = "2026年12月10日";
         /// <summary>
         /// 项目主页（Gitee）
         /// </summary>

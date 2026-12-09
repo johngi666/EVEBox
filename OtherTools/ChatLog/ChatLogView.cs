@@ -30,6 +30,7 @@ namespace EVEBox.OtherTools.ChatLog
         private readonly Label _lblMuLuLuJing;
         private readonly Button _btnSaoMiao;
         private readonly Button _btnDaKaiMuLu;
+        private readonly Button _btnQingLi;
         private readonly ComboBox _cmbJiaoSe;
         private readonly ComboBox _cmbPinDao;
         private readonly DateTimePicker _dtpQi;
@@ -66,6 +67,7 @@ namespace EVEBox.OtherTools.ChatLog
             _lblMuLuLuJing = new Label();
             _btnSaoMiao = new Button();
             _btnDaKaiMuLu = new Button();
+            _btnQingLi = new Button();
             _cmbJiaoSe = new ComboBox();
             _cmbPinDao = new ComboBox();
             _dtpQi = new DateTimePicker();
@@ -140,6 +142,11 @@ namespace EVEBox.OtherTools.ChatLog
             _btnDaKaiMuLu.Size = new Size(94, 28);
             YangShiAnNiu(_btnDaKaiMuLu, Color.FromArgb(120, 120, 128));
             muLuHang.Controls.Add(_btnDaKaiMuLu);
+
+            _btnQingLi.Text = "清理旧记录";
+            _btnQingLi.Size = new Size(104, 28);
+            YangShiAnNiu(_btnQingLi, Color.FromArgb(150, 150, 158));
+            muLuHang.Controls.Add(_btnQingLi);
             root.Controls.Add(muLuHang);
 
             _lblMuLuLuJing.AutoSize = false;
@@ -234,6 +241,7 @@ namespace EVEBox.OtherTools.ChatLog
             _btnSaoMiao.Click += (s, e) => _ = SaoMiao();
             _btnDaKaiMuLu.Click += (s, e) => ChatLogService.DaKaiMuLu(_fuWu.RizhiMuLu);
             _btnTiQu.Click += (s, e) => TiQu();
+            _btnQingLi.Click += async (s, e) => await QingLiJiuJiLu();
 
             _cmbJiaoSe.SelectedIndexChanged += (s, e) => { TianChongPinDao(); };
             _cmbPinDao.SelectedIndexChanged += (s, e) => { ShuXinShiDuanMoRen(); };
@@ -241,7 +249,10 @@ namespace EVEBox.OtherTools.ChatLog
             _dtpZhi.ValueChanged += (s, e) => { if (!_zhengZaiShuaXin) ShuXinPiPei(); };
 
             if (!_fuWu.MuLuCunZai)
+            {
                 _lblZhuangTai.Text = "没有找到日志目录，请确认游戏里开启了聊天记录保存。";
+                _btnQingLi.Enabled = false;   // 目录都没有，没什么可清理的
+            }
 
             // 面板高度定下来（以及以后窗口缩放）后，把列表高度调到能放下的最大值
             root.SizeChanged += (s, e) => TiaoZhengLieBiaoGaoDu();
@@ -358,6 +369,42 @@ namespace EVEBox.OtherTools.ChatLog
                 _btnSaoMiao.Enabled = true;
                 _cmbJiaoSe.Enabled = true;
                 _cmbPinDao.Enabled = true;
+            }
+        }
+
+        /// <summary>
+        /// 打开清理对话框：按角色勾选 + 保留最近 N 天，超期日志文件送进回收站。
+        /// 清理完成后重新扫描，让角色 / 频道 / 匹配列表的数字同步更新。
+        /// </summary>
+        private async Task QingLiJiuJiLu()
+        {
+            if (!_yiSaoMiao)
+            {
+                _lblZhuangTai.Text = "还没有扫描过，请先点「扫描 / 刷新」。";
+                return;
+            }
+
+            if (_jiaoSeLieBiao.Count == 0)
+            {
+                _lblZhuangTai.Text = "目录里没有识别到聊天记录文件。";
+                return;
+            }
+
+            try
+            {
+                using (var duiHuaKuang = new ChatLogCleanupDialog(_jiaoSeLieBiao, _riZhi))
+                {
+                    DialogResult jieGuo = duiHuaKuang.ShowDialog(this);
+
+                    // 只有真的删掉了东西才需要重新扫描（取消、或者全部失败都不用）
+                    if (jieGuo == DialogResult.OK && duiHuaKuang.JieGuo != null && duiHuaKuang.JieGuo.YouBianHua)
+                        await SaoMiao();
+                }
+            }
+            catch (Exception ex)
+            {
+                _lblZhuangTai.Text = "清理失败：" + ex.Message;
+                _riZhi?.Invoke("清理聊天记录", "异常", ex.Message);
             }
         }
 

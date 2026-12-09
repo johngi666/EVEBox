@@ -1,4 +1,4 @@
-﻿using EVEBox.Features.Backup;
+using EVEBox.Features.Backup;
 using EVEBox.Features.ConfigSync;
 using System;
 using System.IO;
@@ -242,5 +242,91 @@ public class BackupCoreTests : IDisposable
 
         Assert.False(result.Success);
         Assert.Contains("目标被占用", result.Message);
+    }
+
+    // ---------------- 还原前是否需要关闭客户端 ----------------
+
+    [Fact]
+    public void 单个文件还原不要求关闭客户端()
+    {
+        // 单文件备份只覆盖某一个角色 / 账户的 .dat，
+        // 当前登录的往往是别的角色，那个文件没被占用，不该强制关掉所有客户端
+        BackupItem item = new BackupItem { Name = "core_char_1.dat", Path = PathOf("a"), IsFile = true };
+
+        Assert.False(BackupCore.RequiresClientClosed(item));
+    }
+
+    [Fact]
+    public void 整个文件夹还原仍要求关闭客户端()
+    {
+        BackupItem item = new BackupItem { Name = "整份备份", Path = PathOf("a"), IsFile = false };
+
+        Assert.True(BackupCore.RequiresClientClosed(item));
+    }
+
+    [Fact]
+    public void 备份项为空时不要求关闭客户端()
+    {
+        Assert.False(BackupCore.RequiresClientClosed(null));
+    }
+
+    // ---------------- 还原失败时的提示文案 ----------------
+
+    [Theory]
+    [InlineData(typeof(IOException))]
+    [InlineData(typeof(UnauthorizedAccessException))]
+    public void 单文件被占用时给出可照做的中文提示(Type exceptionType)
+    {
+        var item = new BackupItem { Name = "core_char_1.dat", Path = PathOf("a"), IsFile = true };
+        var ex = (Exception)Activator.CreateInstance(exceptionType, "The process cannot access the file")!;
+
+        string msg = BackupCore.DescribeRestoreFailure(item, ex);
+
+        Assert.Contains("文件正被占用", msg);
+        Assert.Contains("客户端", msg);
+        // 不再把英文系统异常直接甩给用户
+        Assert.DoesNotContain("The process cannot access", msg);
+    }
+
+    [Fact]
+    public void 整个文件夹还原失败时保留原始异常信息()
+    {
+        BackupItem item = new BackupItem { Name = "整份备份", Path = PathOf("a"), IsFile = false };
+        var ex = new IOException("磁盘已满");
+
+        Assert.Equal("磁盘已满", BackupCore.DescribeRestoreFailure(item, ex));
+    }
+
+    [Fact]
+    public void 单文件还原遇到其他异常时不做改写()
+    {
+        // 只有「文件被占用」这一类才换成友好提示，别的错误照实说
+        BackupItem item = new BackupItem { Name = "a.dat", Path = PathOf("a"), IsFile = true };
+        var ex = new InvalidOperationException("路径非法");
+
+        Assert.Equal("路径非法", BackupCore.DescribeRestoreFailure(item, ex));
+    }
+
+    [Fact]
+    public void 单文件真实被锁时还原返回友好提示()
+    {
+        // 端到端：真的独占打开目标文件，模拟客户端占用
+        string target = PathOf("lockedTarget");
+        Directory.CreateDirectory(target);
+
+        string source = PathOf("locked.dat");
+        File.WriteAllText(source, "backup content");
+
+        string dest = Path.Combine(target, "locked.dat");
+        File.WriteAllText(dest, "current content");
+
+        using (var hold = new FileStream(dest, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var item = new BackupItem { Name = "locked.dat", Path = source, IsFile = true };
+            var result = _core.Restore(item, target, null);
+
+            Assert.False(result.Success);
+            Assert.Contains("文件正被占用", result.Message);
+        }
     }
 }

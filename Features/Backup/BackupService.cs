@@ -1,4 +1,4 @@
-﻿using EVEBox.Common.Shared;
+using EVEBox.Common.Shared;
 using EVEBox.Common.Config;
 using EVEBox.Features.ConfigSync;
 using EVEBox.OtherTools;
@@ -104,8 +104,12 @@ namespace EVEBox.Features.Backup
 
             if (confirm == DialogResult.Yes)
             {
-                // ★★★ 检测 EVE 客户端（还原会覆盖文件）★★★
-                EveClientGuard.EnsureNoClient();
+                // 单文件还原（某一角色 / 某一账户的 .dat）只覆盖那一个文件，
+                // 不必强制关掉所有客户端；整个文件夹还原仍要求先关闭。
+                // 另外这里必须接收返回值：选「否」要真的取消（原先丢了返回值，
+                // 弹窗写着「选择否则取消」，实际却照样还原）。
+                if (BackupCore.RequiresClientClosed(item) && !EveClientGuard.EnsureNoClient())
+                    return;
 
                 var result = _backupCore.Restore(
                     item,
@@ -118,7 +122,9 @@ namespace EVEBox.Features.Backup
                     // ★★★ 还原后刷新文件列表（用户/角色表格立即反映还原结果）★★★
                     _refreshFileList?.Invoke();
                     CustomMessageBox.Show("还原完成", "成功", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    _logService.Log("还原备份", "成功", item.Name);
+                    // 单文件还原是跳过客户端检测的，日志里标明，便于事后排查
+                    _logService.Log("还原备份", "成功",
+                        item.IsFile ? $"{item.Name}（单文件，未检测客户端）" : item.Name);
                 }
                 else
                 {

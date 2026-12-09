@@ -1,4 +1,4 @@
-﻿using EVEBox.Features.ConfigSync;
+using EVEBox.Features.ConfigSync;
 using System;
 using System.IO;
 
@@ -38,6 +38,18 @@ namespace EVEBox.Features.Backup
     /// </summary>
     public class BackupCore
     {
+        /// <summary>
+        /// 还原该项之前，是否必须要求用户关闭 EVE 客户端。
+        ///
+        /// 单个文件备份（某一角色 / 某一账户的 .dat）只覆盖那一个文件，
+        /// 用户当前登录的往往是别的角色，那个文件根本没被占用，
+        /// 所以不强制关客户端，直接还原即可。
+        ///
+        /// 整个文件夹备份会覆盖全部配置，仍要求关闭客户端。
+        /// </summary>
+        public static bool RequiresClientClosed(BackupItem item)
+            => item != null && !item.IsFile;
+
         /// <summary>
         /// 备份整个配置文件夹到 backupBasePath，返回新建的备份目录路径。
         /// </summary>
@@ -128,8 +140,28 @@ namespace EVEBox.Features.Backup
             }
             catch (Exception ex)
             {
-                return BeiFenResult.Fail(ex.Message);
+                return BeiFenResult.Fail(DescribeRestoreFailure(item, ex));
             }
+        }
+
+        /// <summary>
+        /// 还原失败的提示文案。
+        ///
+        /// 单文件还原不再要求关闭客户端，但如果目标文件恰好被正在运行的那个
+        /// 客户端占用，File.Copy 会抛 IOException / UnauthorizedAccessException，
+        /// 直接把这句英文系统异常甩给用户没有意义，这里换成能照着做的中文提示。
+        /// 其他情况（含整个文件夹还原）保持原始异常信息。
+        /// </summary>
+        public static string DescribeRestoreFailure(BackupItem item, Exception ex)
+        {
+            if (item != null && item.IsFile &&
+                (ex is IOException || ex is UnauthorizedAccessException))
+            {
+                return "文件正被占用，可能该角色的客户端正在运行。\n" +
+                       "请先退出对应客户端，或切换到别的角色后再还原。";
+            }
+
+            return ex?.Message ?? "未知错误";
         }
     }
 }

@@ -143,6 +143,13 @@ EVEBox/
 
 ## Changelog
 
+### v6.18 (December 10, 2026)
+
+- New: chat log cleanup — pick the characters, keep the most recent N days, and older log files go to the Recycle Bin (restorable)
+- Backup restore: restoring a single character's config file no longer requires closing the EVE client
+- Fixed: choosing "No" on the client-running prompt during a whole-folder restore did not actually cancel the restore
+- A locked config file now produces a clear, actionable message instead of a raw system error
+
 ### v6.17 (October 21, 2026)
 
 See README.md changelog for v6.17 (Chinese only).
