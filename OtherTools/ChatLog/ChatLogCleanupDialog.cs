@@ -3,6 +3,8 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace EVEBox.OtherTools.ChatLog
@@ -324,6 +326,16 @@ namespace EVEBox.OtherTools.ChatLog
 
         private void ZhiXingQingLi()
         {
+            _ = ZhiXingQingLiAsync();
+        }
+
+        /// <summary>是否正在清理（挡住重复点击）</summary>
+        private bool _zhengZaiQingLi;
+
+        private async Task ZhiXingQingLiAsync()
+        {
+            if (_zhengZaiQingLi) return;
+
             List<ChatFile> wenJian = DangQianXuanZe(out _);
             if (wenJian.Count == 0) return;
 
@@ -337,9 +349,52 @@ namespace EVEBox.OtherTools.ChatLog
 
             if (queRen != DialogResult.Yes) return;
 
-            JieGuo = ChatLogCleanupCore.QingLi(wenJian);
+            _zhengZaiQingLi = true;
+            _btnQingLi.Enabled = false;
+            _btnQuXiao.Enabled = false;
+            _lstJiaoSe.Enabled = false;
+            _cmbBaoLiu.Enabled = false;
+            _btnQuanXuan.Enabled = false;
+            _btnQuanBuXuan.Enabled = false;
 
-            string jieLun = $"已清理 {JieGuo.ChengGongShu} 个文件，释放 {GuiGe(JieGuo.ShiFangZiJie)}。";
+            using var quXiaoYuan = new CancellationTokenSource();
+
+            // 文件不多时不必弹进度框（一闪而过反而碍眼），但一律放后台线程，
+            // 任何情况下都不能把界面卡住 —— 这就是上次 4000 个文件卡死的原因。
+            JinDuKuang jinDuKuang = wenJian.Count >= ChatLogCleanupCore.MeiPiShuLiang
+                ? new JinDuKuang(wenJian.Count, () => quXiaoYuan.Cancel())
+                : null;
+
+            try
+            {
+                jinDuKuang?.Show(this);
+
+                var jinDu = new Progress<QingLiJinDu>(p => jinDuKuang?.GengXin(p));
+
+                JieGuo = await Task.Run(() =>
+                    ChatLogCleanupCore.QingLi(wenJian, jinDu, quXiaoYuan.Token));
+            }
+            catch (Exception ex)
+            {
+                jinDuKuang?.Close();
+                _riZhi?.Invoke("清理聊天记录", "异常", ex.Message);
+                CustomMessageBox.Show($"清理过程出错：{ex.Message}", "清理失败",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                HuiFuCaoZuo();
+                return;
+            }
+            finally
+            {
+                jinDuKuang?.Close();
+                jinDuKuang?.Dispose();
+            }
+
+            if (IsDisposed) return;
+
+            string jieLun = JieGuo.YiQuXiao
+                ? $"已取消。已清理 {JieGuo.ChengGongShu} 个文件，释放 {GuiGe(JieGuo.ShiFangZiJie)}。"
+                : $"已清理 {JieGuo.ChengGongShu} 个文件，释放 {GuiGe(JieGuo.ShiFangZiJie)}。";
+
             if (JieGuo.ShiBaiShu > 0)
             {
                 var qianWuTiao = JieGuo.ShiBaiXiang.Take(5).ToList();
@@ -348,16 +403,28 @@ namespace EVEBox.OtherTools.ChatLog
                     jieLun += $"\n…（另有 {JieGuo.ShiBaiShu - qianWuTiao.Count} 个）";
             }
 
-            CustomMessageBox.Show(jieLun, "清理完成", MessageBoxButtons.OK,
-                JieGuo.ShiBaiShu > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
-
             _riZhi?.Invoke("清理聊天记录",
-                JieGuo.ShiBaiShu > 0 ? "部分失败" : "成功",
+                JieGuo.ShiBaiShu > 0 ? "部分失败" : (JieGuo.YiQuXiao ? "已取消" : "成功"),
                 $"清理 {JieGuo.ChengGongShu} 个文件，{GuiGe(JieGuo.ShiFangZiJie)}" +
                 (JieGuo.ShiBaiShu > 0 ? $"，{JieGuo.ShiBaiShu} 个失败" : ""));
 
+            CustomMessageBox.Show(jieLun, JieGuo.YiQuXiao ? "已取消" : "清理完成",
+                MessageBoxButtons.OK,
+                JieGuo.ShiBaiShu > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+
             DialogResult = DialogResult.OK;
             Close();
+        }
+
+        private void HuiFuCaoZuo()
+        {
+            _zhengZaiQingLi = false;
+            _btnQingLi.Enabled = true;
+            _btnQuXiao.Enabled = true;
+            _lstJiaoSe.Enabled = true;
+            _cmbBaoLiu.Enabled = true;
+            _btnQuanXuan.Enabled = true;
+            _btnQuanBuXuan.Enabled = true;
         }
 
         private static string GuiGe(long ziJie)
@@ -376,6 +443,77 @@ namespace EVEBox.OtherTools.ChatLog
             anNiu.Font = new Font("Microsoft YaHei", 9, FontStyle.Bold);
             anNiu.Cursor = Cursors.Hand;
             anNiu.FlatAppearance.BorderSize = 0;
+        }
+
+        /// <summary>
+        /// 清理进度小窗：显示进度条、当前数量和取消按钮。
+        /// 文件多时（上千个）清理要几秒，没它用户会以为又卡死了。
+        /// </summary>
+        private sealed class JinDuKuang : Form
+        {
+            private readonly ProgressBar _tiao;
+            private readonly Label _lbl;
+
+            public JinDuKuang(int zongShu, Action quXiao)
+            {
+                Text = "正在清理";
+                FormBorderStyle = FormBorderStyle.FixedDialog;
+                StartPosition = FormStartPosition.CenterParent;
+                MaximizeBox = false;
+                MinimizeBox = false;
+                ShowInTaskbar = false;
+                ClientSize = new Size(380, 140);
+                BackColor = Color.White;
+                Padding = new Padding(16);
+
+                _lbl = new Label
+                {
+                    Text = $"正在清理… 0 / {zongShu}",
+                    Location = new Point(16, 18),
+                    Size = new Size(348, 22),
+                    Font = new Font("Microsoft YaHei", 9),
+                    ForeColor = Color.FromArgb(40, 40, 45)
+                };
+
+                _tiao = new ProgressBar
+                {
+                    Location = new Point(16, 48),
+                    Size = new Size(348, 20),
+                    Minimum = 0,
+                    Maximum = 100
+                };
+
+                var btn = new Button
+                {
+                    Text = "取消",
+                    Location = new Point(278, 92),
+                    Size = new Size(86, 30)
+                };
+                btn.FlatStyle = FlatStyle.Flat;
+                btn.FlatAppearance.BorderSize = 0;
+                btn.BackColor = Color.FromArgb(150, 150, 158);
+                btn.ForeColor = Color.White;
+                btn.Font = new Font("Microsoft YaHei", 9, FontStyle.Bold);
+                btn.Cursor = Cursors.Hand;
+                btn.Click += (s, e) =>
+                {
+                    btn.Enabled = false;
+                    _lbl.Text = "正在取消，请稍候…";
+                    quXiao();
+                };
+
+                Controls.Add(_lbl);
+                Controls.Add(_tiao);
+                Controls.Add(btn);
+            }
+
+            /// <summary>进度回调（在 UI 线程上被调用）</summary>
+            public void GengXin(QingLiJinDu p)
+            {
+                if (IsDisposed) return;
+                _tiao.Value = Math.Max(0, Math.Min(100, p.BaiFenBi));
+                _lbl.Text = $"正在清理… {p.YiWanCheng} / {p.ZongShu}";
+            }
         }
     }
 }

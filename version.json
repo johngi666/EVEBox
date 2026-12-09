@@ -1,6 +1,6 @@
 {
-    "version":  "v6.18",
-    "downloadUrl":  "https://gitee.com/minisangel/EVEBox/releases/download/v6.18/EVEBOX_v6.18.zip",
+    "version":  "v6.19",
+    "downloadUrl":  "https://gitee.com/minisangel/EVEBox/releases/download/v6.19/EVEBOX_v6.19.zip",
     "url":  "https://github.com/johngi666/EVEBox/releases/latest",
-    "notes":  "新增聊天记录清理：按角色勾选、保留最近 N 天，超期的日志文件送进回收站（可还原）；备份还原：还原单个角色的配置文件不再要求关闭 EVE 客户端，直接还原即可；修复整个文件夹备份还原时，选「否」实际没有取消的问题；单个配置文件被客户端占用时，提示改成可直接照做的中文说明"
+    "notes":  "优化聊天记录清理：文件多时不再卡死界面，改为后台分批执行，带进度条、可随时取消；清理速度提升约 4 倍：每批 200 个文件一次提交，不再逐个调用系统接口；某批删除失败时自动拆开逐个重试，仍能定位具体是哪个文件、什么原因"
 }

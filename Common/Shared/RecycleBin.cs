@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
 using Microsoft.VisualBasic.FileIO;
 
 namespace EVEBox.Common.Shared
@@ -84,5 +87,100 @@ namespace EVEBox.Common.Shared
             }
             return succeeded;
         }
+
+        #region 批量删除
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct SHFILEOPSTRUCT
+        {
+            public IntPtr hwnd;
+            public uint wFunc;
+            public string pFrom;
+            public string pTo;
+            public ushort fFlags;
+            [MarshalAs(UnmanagedType.Bool)] public bool fAnyOperationsAborted;
+            public IntPtr hNameMappings;
+            public string lpszProgressTitle;
+        }
+
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern int SHFileOperation(ref SHFILEOPSTRUCT lpFileOp);
+
+        private const uint FO_DELETE = 0x0003;
+
+        // 允许撤销（进回收站）+ 不弹确认 + 不显示进度界面 + 不弹错误界面 + 不确认建目录
+        private const ushort FOF_ALLOWUNDO = 0x0040;
+        private const ushort FOF_NOCONFIRMATION = 0x0010;
+        private const ushort FOF_SILENT = 0x0004;
+        private const ushort FOF_NOERRORUI = 0x0400;
+        private const ushort FOF_NOCONFIRMMKDIR = 0x0200;
+
+        /// <summary>
+        /// 批量送回收站：用**一次** SHFileOperation 处理一整批，而不是逐个调用。
+        ///
+        /// 为什么要批量：逐个调用时每个文件都要走一遍 shell 的 COM 编组，
+        /// 实测清理几千个日志文件会卡住几十秒到几分钟（界面完全无响应）。
+        /// 合成一次调用后同样的量级只需几秒。
+        ///
+        /// 只返回整体成败（系统不给逐文件结果）。需要逐文件原因时，
+        /// 调用方应把失败的这一批拆开逐个重试（ChatLogCleanupCore 就这么做）。
+        /// </summary>
+        /// <param name="paths">一批文件或目录的完整路径</param>
+        /// <param name="error">整体失败原因；成功时为 null</param>
+        public static bool ShanChuPiLiang(IReadOnlyList<string> paths, out string error)
+        {
+            error = null;
+
+            if (paths == null || paths.Count == 0) return true;
+
+            // pFrom 要求「每个路径以 \0 结尾，整串再以一个 \0 收尾」，即双 NUL
+            var sb = new StringBuilder();
+            int jiShu = 0;
+            foreach (string p in paths)
+            {
+                if (string.IsNullOrWhiteSpace(p)) continue;
+                if (!File.Exists(p) && !Directory.Exists(p)) continue;   // 已经不在了就不提交
+                sb.Append(p).Append('\0');
+                jiShu++;
+            }
+
+            if (jiShu == 0) return true;
+
+            sb.Append('\0');
+
+            var op = new SHFILEOPSTRUCT
+            {
+                wFunc = FO_DELETE,
+                pFrom = sb.ToString(),
+                fFlags = (ushort)(FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT |
+                                  FOF_NOERRORUI | FOF_NOCONFIRMMKDIR)
+            };
+
+            try
+            {
+                int hr = SHFileOperation(ref op);
+
+                if (hr != 0)
+                {
+                    error = $"批量删除返回错误码 0x{hr:X}";
+                    return false;
+                }
+
+                if (op.fAnyOperationsAborted)
+                {
+                    error = "批量删除被中止";
+                    return false;
+                }
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+
+            return true;
+        }
+
+        #endregion
     }
 }

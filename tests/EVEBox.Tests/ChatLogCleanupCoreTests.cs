@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using Xunit;
 
 namespace EVEBox.Tests;
@@ -268,5 +269,132 @@ public class ChatLogCleanupCoreTests : IDisposable
 
         Assert.False(File.Exists(target));
         Assert.True(File.Exists(other));
+    }
+
+    // ---------------- 分批清理 ----------------
+
+    /// <summary>同步记录进度，避开 Progress&lt;T&gt; 的跨线程投递</summary>
+    private sealed class JiLuJinDu : IProgress<QingLiJinDu>
+    {
+        public List<QingLiJinDu> JiLu { get; } = new List<QingLiJinDu>();
+        public void Report(QingLiJinDu value) => JiLu.Add(value);
+    }
+
+    /// <summary>总是在成功的逐个删除实现（用于填充不关心的参数）</summary>
+    private static bool ZongShiChengGong(string luJing, out string cuoWu)
+    {
+        cuoWu = null!;
+        return true;
+    }
+
+    private ChatFile[] ZaoYiPiWenJian(int shuLiang)
+        => Enumerable.Range(0, shuLiang)
+            .Select(i => WenJian($"p{i:D5}.txt", new DateTime(2020, 1, 1), 10))
+            .ToArray();
+
+    [Fact]
+    public void 少量文件只提交一次批量调用()
+    {
+        // 5 个文件 < 每批 200 → 应该只调一次系统接口，而不是调 5 次
+        int ciShu = 0;
+        var wenJian = ZaoYiPiWenJian(5);
+
+        var jieGuo = ChatLogCleanupCore.QingLi(wenJian, null, CancellationToken.None,
+            (IReadOnlyList<string> ps, out string e) => { ciShu++; e = null!; return true; }, ZongShiChengGong);
+
+        Assert.Equal(1, ciShu);
+        Assert.Equal(5, jieGuo.ChengGongShu);
+        Assert.Equal(50, jieGuo.ShiFangZiJie);
+    }
+
+    [Fact]
+    public void 大批量按批拆分提交()
+    {
+        // 401 个 → 200 + 200 + 1，共 3 次调用（而旧实现是 401 次）
+        int ciShu = 0;
+        var wenJian = ZaoYiPiWenJian(ChatLogCleanupCore.MeiPiShuLiang * 2 + 1);
+
+        var jieGuo = ChatLogCleanupCore.QingLi(wenJian, null, CancellationToken.None,
+            (IReadOnlyList<string> ps, out string e) => { ciShu++; e = null!; return true; }, ZongShiChengGong);
+
+        Assert.Equal(3, ciShu);
+        Assert.Equal(wenJian.Length, jieGuo.ChengGongShu);
+        Assert.Equal(0, jieGuo.ShiBaiShu);
+    }
+
+    [Fact]
+    public void 整批失败时回退逐个并记录失败原因()
+    {
+        // 批量接口整体报错（比如批里有文件被占用）→ 拆开逐个重试，
+        // 能删的算成功，删不掉的记下文件名和原因
+        var wenJian = ZaoYiPiWenJian(3);
+
+        var jieGuo = ChatLogCleanupCore.QingLi(wenJian, null, CancellationToken.None,
+            (IReadOnlyList<string> ps, out string e) => { e = "批量失败"; return false; },
+            (string p, out string e) =>
+            {
+                if (p.EndsWith("p00001.txt")) { e = "文件被占用"; return false; }
+                e = null!; return true;
+            });
+
+        Assert.Equal(2, jieGuo.ChengGongShu);
+        Assert.Equal(1, jieGuo.ShiBaiShu);
+        Assert.Contains("p00001.txt", jieGuo.ShiBaiXiang[0]);
+        Assert.Contains("文件被占用", jieGuo.ShiBaiXiang[0]);
+    }
+
+    [Fact]
+    public void 进度回调报告起点与终点()
+    {
+        var jiLu = new JiLuJinDu();
+        var wenJian = ZaoYiPiWenJian(ChatLogCleanupCore.MeiPiShuLiang + 2);   // 两批
+
+        ChatLogCleanupCore.QingLi(wenJian, jiLu, CancellationToken.None,
+            (IReadOnlyList<string> ps, out string e) => { e = null!; return true; }, ZongShiChengGong);
+
+        Assert.True(jiLu.JiLu.Count >= 3);            // 起点 + 每批一次
+        Assert.Equal(0, jiLu.JiLu[0].YiWanCheng);
+        Assert.Equal(wenJian.Length, jiLu.JiLu[^1].YiWanCheng);
+        Assert.Equal(100, jiLu.JiLu[^1].BaiFenBi);
+    }
+
+    [Fact]
+    public void 取消后不再处理后续批次()
+    {
+        int ciShu = 0;
+        using var cts = new CancellationTokenSource();
+        var wenJian = ZaoYiPiWenJian(ChatLogCleanupCore.MeiPiShuLiang * 3);
+
+        var jieGuo = ChatLogCleanupCore.QingLi(wenJian, null, cts.Token,
+            (IReadOnlyList<string> ps, out string e) =>
+            {
+                ciShu++;
+                if (ciShu == 1) cts.Cancel();   // 第一批之后就取消
+                e = null!; return true;
+            }, ZongShiChengGong);
+
+        Assert.Equal(1, ciShu);
+        Assert.Equal(ChatLogCleanupCore.MeiPiShuLiang, jieGuo.ChengGongShu);
+        Assert.True(jieGuo.YiQuXiao);
+    }
+
+    [Fact]
+    public void 默认路径用批量删除真文件()
+    {
+        // 不注入任何委托，走真实的 RecycleBin.ShanChuPiLiang，验证批量确实把文件送走了
+        var paths = Enumerable.Range(0, 3).Select(i => Path.Combine(_root, $"batch{i}.txt")).ToArray();
+        foreach (string p in paths) File.WriteAllText(p, "聊天记录");
+
+        var wenJian = paths.Select(p => new ChatFile
+        {
+            LuJing = p,
+            BenDiShiJian = new DateTime(2020, 1, 1),
+            DaXiao = new FileInfo(p).Length
+        }).ToArray();
+
+        var jieGuo = ChatLogCleanupCore.QingLi(wenJian);
+
+        Assert.Equal(3, jieGuo.ChengGongShu);
+        Assert.All(paths, p => Assert.False(File.Exists(p)));
     }
 }

@@ -2,11 +2,30 @@ using EVEBox.Common.Shared;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 
 namespace EVEBox.OtherTools.ChatLog
 {
     /// <summary>删除一个文件的动作（返回是否成功；失败时给出原因）。默认走回收站，可注入便于测试。</summary>
     public delegate bool ShanChuWeiTuo(string luJing, out string cuoWu);
+
+    /// <summary>批量删除一批文件的动作。默认走回收站一次性批量调用，可注入便于测试。</summary>
+    public delegate bool PiLiangShanChuWeiTuo(IReadOnlyList<string> luJingLieBiao, out string cuoWu);
+
+    /// <summary>清理进度：已处理数 / 总数</summary>
+    public readonly struct QingLiJinDu
+    {
+        public int YiWanCheng { get; }
+        public int ZongShu { get; }
+
+        public QingLiJinDu(int yiWanCheng, int zongShu)
+        {
+            YiWanCheng = yiWanCheng;
+            ZongShu = zongShu;
+        }
+
+        public int BaiFenBi => ZongShu <= 0 ? 0 : (int)(YiWanCheng * 100L / ZongShu);
+    }
 
     /// <summary>一次清理的结果</summary>
     public class QingLiJieGuo
@@ -19,6 +38,9 @@ namespace EVEBox.OtherTools.ChatLog
 
         /// <summary>失败的文件及原因（"文件名：原因"）</summary>
         public List<string> ShiBaiXiang { get; } = new List<string>();
+
+        /// <summary>是否被用户中断（中断时已处理的那部分照样生效）</summary>
+        public bool YiQuXiao { get; set; }
 
         public int ShiBaiShu => ShiBaiXiang.Count;
 
@@ -117,11 +139,80 @@ namespace EVEBox.OtherTools.ChatLog
             return XuanZe(jiaoSe.SuoYouWenJian(), jinTian, baoLiuTianShu).ShuLiang;
         }
 
+        /// <summary>每批提交多少个文件。
+        /// 太大：一批失败时要整批回退逐个重试，回退代价高；
+        /// 太小：系统调用次数多，失去批量的意义。200 是实测折中值。</summary>
+        public const int MeiPiShuLiang = 200;
+
         /// <summary>
-        /// 执行删除：逐个送回收站，统计成功/失败。
-        /// 默认走 <see cref="RecycleBin.ShanChu"/>；测试可注入自定义动作。
+        /// 执行删除：**分批**送回收站，每批完成后报告进度，支持取消。
+        ///
+        /// 为什么分批而不是逐个：逐个删时每个文件一次 SHFileOperation，
+        /// 四五千个文件会把界面卡死好几分钟。分批后同样量级只需几秒。
+        ///
+        /// 某一批整体失败时（比如其中有文件被占用），自动把这批拆开逐个重试，
+        /// 这样既能拿到「哪个文件、什么原因」的明细，又不至于每次都慢。
         /// </summary>
-        public static QingLiJieGuo QingLi(IEnumerable<ChatFile> wenJian, ShanChuWeiTuo shanChu = null)
+        public static QingLiJieGuo QingLi(
+            IEnumerable<ChatFile> wenJian,
+            IProgress<QingLiJinDu> jinDu = null,
+            CancellationToken quXiao = default,
+            PiLiangShanChuWeiTuo piLiangShanChu = null,
+            ShanChuWeiTuo danGeShanChu = null)
+        {
+            var jieGuo = new QingLiJieGuo();
+            if (wenJian == null) return jieGuo;
+
+            piLiangShanChu ??= RecycleBin.ShanChuPiLiang;
+            danGeShanChu ??= RecycleBin.ShanChu;
+
+            List<ChatFile> quanBu = wenJian.Where(w => w != null).ToList();
+            int zongShu = quanBu.Count;
+            jinDu?.Report(new QingLiJinDu(0, zongShu));
+
+            for (int qiShi = 0; qiShi < zongShu; qiShi += MeiPiShuLiang)
+            {
+                if (quXiao.IsCancellationRequested) break;
+
+                List<ChatFile> yiPi = quanBu.GetRange(qiShi, Math.Min(MeiPiShuLiang, zongShu - qiShi));
+                List<string> luJing = yiPi.Select(w => w.LuJing).ToList();
+
+                if (piLiangShanChu(luJing, out _))
+                {
+                    jieGuo.ChengGongShu += yiPi.Count;
+                    jieGuo.ShiFangZiJie += yiPi.Sum(w => w.DaXiao);
+                }
+                else
+                {
+                    // 整批失败：拆开逐个重试，把真删掉的算成功，剩下的记原因
+                    foreach (ChatFile w in yiPi)
+                    {
+                        if (quXiao.IsCancellationRequested) break;
+
+                        if (danGeShanChu(w.LuJing, out string cuoWu))
+                        {
+                            jieGuo.ChengGongShu++;
+                            jieGuo.ShiFangZiJie += w.DaXiao;
+                        }
+                        else
+                        {
+                            string wenJianMing = string.IsNullOrEmpty(w.LuJing)
+                                ? "（未知文件）"
+                                : System.IO.Path.GetFileName(w.LuJing);
+                            jieGuo.ShiBaiXiang.Add($"{wenJianMing}：{cuoWu}");
+                        }
+                    }
+                }
+
+                jinDu?.Report(new QingLiJinDu(Math.Min(qiShi + yiPi.Count, zongShu), zongShu));
+            }
+
+            jieGuo.YiQuXiao = quXiao.IsCancellationRequested;
+            return jieGuo;
+        }
+
+        /// <summary>逐个删除（保留旧接口，便于测试和向后兼容）</summary>
+        public static QingLiJieGuo QingLi(IEnumerable<ChatFile> wenJian, ShanChuWeiTuo shanChu)
         {
             var jieGuo = new QingLiJieGuo();
             if (wenJian == null) return jieGuo;

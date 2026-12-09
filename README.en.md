@@ -143,6 +143,10 @@ EVEBox/
 
 ## Changelog
 
+### v6.19 (December 10, 2026)
+
+See README.md changelog for v6.19 (Chinese only).
+
 ### v6.18 (December 10, 2026)
 
 - New: chat log cleanup — pick the characters, keep the most recent N days, and older log files go to the Recycle Bin (restorable)
