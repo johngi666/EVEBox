@@ -1,3 +1,5 @@
+using EVEBox.Common.Shared;
+using EVEBox.Features.ConfigSync;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -39,7 +41,7 @@ namespace EVEBox.App
                 AllowUserToResizeColumns = false,
                 RowHeadersVisible = false,
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                ReadOnly = true,
+                ReadOnly = false,
                 AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None,
                 ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
                 Font = new Font("Microsoft YaHei", 9),
@@ -61,21 +63,28 @@ namespace EVEBox.App
             DataGridViewTextBoxColumn colBackupName = new DataGridViewTextBoxColumn
             {
                 HeaderText = "备份名",
-                Width = 240,
+                Width = 200,
                 DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleCenter },
                 ReadOnly = true
+            };
+            DataGridViewTextBoxColumn colBackupRemark = new DataGridViewTextBoxColumn
+            {
+                HeaderText = "备注",
+                Width = 160,
+                DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleLeft },
+                ReadOnly = false
             };
             DataGridViewTextBoxColumn colBackupTime = new DataGridViewTextBoxColumn
             {
                 HeaderText = "时间",
-                Width = 200,
+                Width = 135,
                 DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleCenter },
                 ReadOnly = true
             };
             DataGridViewButtonColumn colBackupShow = new DataGridViewButtonColumn
             {
                 HeaderText = "显示",
-                Width = 100,
+                Width = 70,
                 Text = "📂",
                 UseColumnTextForButtonValue = true,
                 FlatStyle = FlatStyle.Flat,
@@ -84,7 +93,7 @@ namespace EVEBox.App
             DataGridViewButtonColumn colBackupRestore = new DataGridViewButtonColumn
             {
                 HeaderText = "还原",
-                Width = 100,
+                Width = 70,
                 Text = "↩️",
                 UseColumnTextForButtonValue = true,
                 FlatStyle = FlatStyle.Flat,
@@ -93,7 +102,7 @@ namespace EVEBox.App
             DataGridViewButtonColumn colBackupDelete = new DataGridViewButtonColumn
             {
                 HeaderText = "删除",
-                Width = 100,
+                Width = 70,
                 Text = "🗑️",
                 UseColumnTextForButtonValue = true,
                 FlatStyle = FlatStyle.Flat,
@@ -101,15 +110,51 @@ namespace EVEBox.App
             };
 
             _dgvBackups.Columns.Add(colBackupName);
+            _dgvBackups.Columns.Add(colBackupRemark);
             _dgvBackups.Columns.Add(colBackupTime);
             _dgvBackups.Columns.Add(colBackupShow);
             _dgvBackups.Columns.Add(colBackupRestore);
             _dgvBackups.Columns.Add(colBackupDelete);
 
+            // 备注列单击直接编辑；隐私模式下显示的是遮蔽文本，禁止编辑（否则会把星号写回备注）
+            _dgvBackups.CellClick += OnBackupRemarkCellClick;
+            _dgvBackups.CellEndEdit += OnBackupRemarkCellEndEdit;
+
             // 标题移到顶部操作条居中（两按钮之间），表格直接填满下方
             panel.Controls.Add(_dgvBackups);
 
             return panel;
+        }
+
+        /// <summary>备注列索引（备份名 0 / 备注 1 / 时间 2 / 显示 3 / 还原 4 / 删除 5）</summary>
+        private const int BeiFenBeiZhuLie = 1;
+
+        private void OnBackupRemarkCellClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex != BeiFenBeiZhuLie) return;
+            if (PrivacyMode.Enabled) return;
+
+            var grid = sender as DataGridView;
+            if (grid == null) return;
+
+            grid.CurrentCell = grid.Rows[e.RowIndex].Cells[e.ColumnIndex];
+            grid.BeginEdit(true);
+        }
+
+        private void OnBackupRemarkCellEndEdit(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex != BeiFenBeiZhuLie) return;
+            if (PrivacyMode.Enabled) return;
+
+            var grid = sender as DataGridView;
+            if (grid == null) return;
+
+            var row = grid.Rows[e.RowIndex];
+            BackupItem item = row.Tag as BackupItem;
+            if (item == null) return;
+
+            string remark = row.Cells[e.ColumnIndex].Value?.ToString()?.Trim() ?? "";
+            BeiFenBeiZhuBianJi?.Invoke(this, new BeiFenBeiZhuBianJiCanShu(item.Name, remark));
         }
     }
 }

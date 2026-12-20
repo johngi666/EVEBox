@@ -81,6 +81,7 @@ namespace EVEBox.Features.Backup
             {
                 string backupBasePath = _configManager.GetBackupPath();
                 int count = _fileSyncManager.DeleteAllBackups(msg => _logService.Log("删除备份", msg, ""), backupBasePath);
+                if (count > 0) _configManager.ClearBackupRemarks();
                 _refreshBackupList?.Invoke();
                 CustomMessageBox.Show($"已删除 {count} 个备份", "完成", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 _logService.Log("删除备份", "成功", $"删除了 {count} 个备份");
@@ -163,6 +164,7 @@ namespace EVEBox.Features.Backup
                 if (RecycleBin.ShanChu(item.Path, out string error))
                 {
                     _refreshBackupList?.Invoke();
+                    _configManager.RemoveBackupRemark(item.Name);
                     CustomMessageBox.Show("已移入回收站", "删除成功", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     _logService.Log("删除备份", "成功", $"已移入回收站: {item.Name}");
                 }

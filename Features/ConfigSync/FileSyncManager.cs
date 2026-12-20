@@ -244,8 +244,8 @@ namespace EVEBox.Features.ConfigSync
             foreach (string file in Directory.GetFiles(baseBackupDir, "*.dat"))
             {
                 string name = Path.GetFileName(file);
-                // 只备份有效的配置文件
-                if (Regex.IsMatch(name, @"^core_(user|char)_\d+\.dat$"))
+                // 只认有效的配置文件：旧格式 core_char_123.dat，以及新版多次备份 core_char_123_20261216_041500.dat（同秒再排 _2）
+                if (Regex.IsMatch(name, @"^core_(user|char)_\d+(?:_\d{8}_\d{6}(?:_\d+)?)?\.dat$"))
                 {
                     result.Add(new BackupFolderInfo
                     {

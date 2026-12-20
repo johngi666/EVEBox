@@ -9,15 +9,16 @@ namespace EVEBox.App
         /// <summary>
         /// 当前版本号（发布时修改此处即可）
         /// </summary>
-        public const string Version = "v6.19";
+        public const string Version = "v6.20";
 
         /// <summary>
         /// 更新内容（每行用 \n 换行）
         /// </summary>
         public const string ReleaseNotes =
-            "   - 优化聊天记录清理：文件多时不再卡死界面，改为后台分批执行，带进度条、可随时取消\n" +
-            "   - 清理速度提升约 4 倍：每批 200 个文件一次提交，不再逐个调用系统接口\n" +
-            "   - 某批删除失败时自动拆开逐个重试，仍能定位具体是哪个文件、什么原因";
+            "   - 备份管理新增「备注」列：单击单元格即可编辑，每条备份可单独备注，隐私模式下自动遮蔽\n" +
+            "   - 单个角色 / 账号的配置支持多次备份：同一文件可保留多份，按时间 + 备注区分，不再覆盖\n" +
+            "   - 备份管理的时间列改为显示到秒，方便区分同一角色的多次备份\n" +
+            "   - 还原带时间戳的单文件备份时，自动还原成游戏识别的原始文件名";
 
         /// <summary>
         /// 主程序标准文件名（与 csproj 的 AssemblyName 保持一致）
@@ -27,7 +28,7 @@ namespace EVEBox.App
         /// <summary>
         /// 更新日期
         /// </summary>
-        public const string ReleaseDate = "2026年12月10日";
+        public const string ReleaseDate = "2026年12月16日";
         /// <summary>
         /// 项目主页（Gitee）
         /// </summary>

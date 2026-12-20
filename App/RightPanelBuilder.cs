@@ -60,6 +60,9 @@ namespace EVEBox.App
         // 用户备注相关事件
         public event EventHandler<YongHuBeiZhuBianJiCanShu> UserRemarkEdited;
 
+        // 备份备注编辑事件
+        public event EventHandler<BeiFenBeiZhuBianJiCanShu> BeiFenBeiZhuBianJi;
+
         public RightPanelBuilder()
         {
             // ===== 配置同步面板：用户文件（左） | 角色文件（右） =====
@@ -143,6 +146,23 @@ namespace EVEBox.App
         public YongHuBeiZhuBianJiCanShu(string userId, string remark)
         {
             UserId = userId;
+            Remark = remark;
+        }
+    }
+
+    /// <summary>
+    /// 备份备注编辑事件参数
+    /// </summary>
+    public class BeiFenBeiZhuBianJiCanShu : EventArgs
+    {
+        /// <summary>备份文件名或备份文件夹名（备注的存储键）</summary>
+        public string BackupName { get; }
+
+        public string Remark { get; }
+
+        public BeiFenBeiZhuBianJiCanShu(string backupName, string remark)
+        {
+            BackupName = backupName;
             Remark = remark;
         }
     }

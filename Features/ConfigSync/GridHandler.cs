@@ -69,22 +69,23 @@ namespace EVEBox.Features.ConfigSync
 
         public void OnBackupCellClick(DataGridView grid, DataGridViewCellEventArgs e)
         {
-            if (e.RowIndex < 0 || e.ColumnIndex < 2) return;
+            // 列顺序：0 备份名 / 1 备注 / 2 时间 / 3 显示 / 4 还原 / 5 删除
+            if (e.RowIndex < 0 || e.ColumnIndex < 3) return;
 
             // ★★★ 从行Tag取数据项（列表排序后行号≠列表下标，不能用索引取）★★★
             var row = grid?.Rows[e.RowIndex];
             BackupItem item = row?.Tag as BackupItem;
             if (item == null) return;
 
-            if (e.ColumnIndex == 2)
+            if (e.ColumnIndex == 3)
             {
                 _backupService.ShowBackupInExplorer(item);
             }
-            else if (e.ColumnIndex == 3)
+            else if (e.ColumnIndex == 4)
             {
                 _backupService.RestoreBackup(item);
             }
-            else if (e.ColumnIndex == 4)
+            else if (e.ColumnIndex == 5)
             {
                 _backupService.DeleteBackup(item);
             }

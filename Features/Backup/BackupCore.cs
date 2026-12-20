@@ -1,6 +1,7 @@
 using EVEBox.Features.ConfigSync;
 using System;
 using System.IO;
+using System.Text.RegularExpressions;
 
 namespace EVEBox.Features.Backup
 {
@@ -82,9 +83,12 @@ namespace EVEBox.Features.Backup
         }
 
         /// <summary>
-        /// 备份单个文件到 backupBasePath 下（同名覆盖），返回备份文件路径。
+        /// 备份单个文件到 backupBasePath 下，返回备份文件路径。
+        ///
+        /// 同一角色 / 账号允许多次备份：文件名 = 原名 + _yyyyMMdd_HHmmss + 原扩展名，
+        /// 同一秒内重复备份再追加 _2、_3…，不再覆盖已有备份。
         /// </summary>
-        public BeiFenResult BackupSingleFile(string filePath, string backupBasePath)
+        public BeiFenResult BackupSingleFile(string filePath, string backupBasePath, DateTime? beiFenShiJian = null)
         {
             if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath))
                 return BeiFenResult.Fail("文件不存在");
@@ -94,7 +98,19 @@ namespace EVEBox.Features.Backup
                 if (!Directory.Exists(backupBasePath))
                     Directory.CreateDirectory(backupBasePath);
 
-                string targetPath = Path.Combine(backupBasePath, Path.GetFileName(filePath));
+                string yuanMing = Path.GetFileName(filePath);
+                string mingWuKuoZhan = Path.GetFileNameWithoutExtension(yuanMing);
+                string kuoZhan = Path.GetExtension(yuanMing);
+                string shiJian = (beiFenShiJian ?? DateTime.Now).ToString("yyyyMMdd_HHmmss");
+
+                string targetPath = Path.Combine(backupBasePath, $"{mingWuKuoZhan}_{shiJian}{kuoZhan}");
+                int xuHao = 2;
+                while (File.Exists(targetPath))
+                {
+                    targetPath = Path.Combine(backupBasePath, $"{mingWuKuoZhan}_{shiJian}_{xuHao}{kuoZhan}");
+                    xuHao++;
+                }
+
                 File.Copy(filePath, targetPath, true);
 
                 // 备份时间以"刚备份"为准，便于在列表里按时间排序
@@ -106,6 +122,28 @@ namespace EVEBox.Features.Backup
             {
                 return BeiFenResult.Fail(ex.Message);
             }
+        }
+
+        /// <summary>
+        /// 由备份文件名还原出游戏配置的原文件名。
+        /// 新格式 core_char_123_20261216_041500.dat（或带 _2 序号）→ core_char_123.dat；
+        /// 旧格式 core_char_123.dat 原样返回；其他文件名也原样返回。
+        /// </summary>
+        public static string JieXiYuanShiWenJianMing(string beiFenWenJianMing)
+        {
+            if (string.IsNullOrEmpty(beiFenWenJianMing)) return beiFenWenJianMing;
+
+            string ming = Path.GetFileNameWithoutExtension(beiFenWenJianMing);
+            string kuoZhan = Path.GetExtension(beiFenWenJianMing);
+
+            Match m = Regex.Match(ming,
+                @"^(core_(?:user|char)_\d+)(?:_\d{8}_\d{6}(?:_\d+)?)?$",
+                RegexOptions.IgnoreCase);
+
+            if (m.Success)
+                return m.Groups[1].Value + kuoZhan;
+
+            return beiFenWenJianMing;
         }
 
         /// <summary>
@@ -126,7 +164,9 @@ namespace EVEBox.Features.Backup
             {
                 if (item.IsFile)
                 {
-                    File.Copy(item.Path, Path.Combine(targetFolder, item.Name), true);
+                    // 备份文件名可能带时间戳后缀，还原时必须写回游戏认的原名
+                    string yuanMing = JieXiYuanShiWenJianMing(item.Name);
+                    File.Copy(item.Path, Path.Combine(targetFolder, yuanMing), true);
                 }
                 else
                 {

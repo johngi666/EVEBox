@@ -108,20 +108,27 @@ public class BackupCoreTests : IDisposable
     // ---------------- 单文件备份 ----------------
 
     [Fact]
-    public void SingleFileBackupCreatesFolderAndOverwritesSameName()
+    public void SingleFileBackupCreatesFolderAndKeepsMultipleCopies()
     {
         string file = PathOf("core_user_7.dat");
         File.WriteAllText(file, "新内容");
         string backupRoot = PathOf("backup_single");
+        DateTime shiJian = new DateTime(2026, 12, 16, 4, 15, 0);
 
-        // 预先放一个同名旧备份，验证是覆盖而不是报错
-        Directory.CreateDirectory(backupRoot);
-        File.WriteAllText(Path.Combine(backupRoot, "core_user_7.dat"), "旧内容");
+        var first = _core.BackupSingleFile(file, backupRoot, shiJian);
+        Assert.True(first.Success, first.Message);
+        Assert.EndsWith("core_user_7_20261216_041500.dat", first.Path);
 
-        var result = _core.BackupSingleFile(file, backupRoot);
+        File.WriteAllText(file, "又一份");
+        var second = _core.BackupSingleFile(file, backupRoot, shiJian);
+        Assert.True(second.Success, second.Message);
+        Assert.EndsWith("core_user_7_20261216_041500_2.dat", second.Path);
 
-        Assert.True(result.Success, result.Message);
-        Assert.Equal("新内容", File.ReadAllText(result.Path));
+        // 两次备份都在，不再覆盖上一次的
+        Assert.True(File.Exists(first.Path));
+        Assert.True(File.Exists(second.Path));
+        Assert.Equal("新内容", File.ReadAllText(first.Path));
+        Assert.Equal("又一份", File.ReadAllText(second.Path));
     }
 
     [Fact]
@@ -161,6 +168,26 @@ public class BackupCoreTests : IDisposable
         Assert.True(Directory.Exists(newFolder));
     }
 
+    [Fact]
+    public void GetBackupFoldersRecognizesTimestampedAndLegacyBackups()
+    {
+        string root = PathOf("scan");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, "core_char_111_20261216_041500.dat"), "x");
+        File.WriteAllText(Path.Combine(root, "core_char_111_20261216_041500_2.dat"), "x");
+        File.WriteAllText(Path.Combine(root, "core_user_7.dat"), "x");
+        File.WriteAllText(Path.Combine(root, "not_a_backup.dat"), "x");
+
+        var manager = new FileSyncManager();
+        var list = manager.GetBackupFolders(root);
+
+        Assert.Equal(3, list.Count);
+        Assert.Contains(list, b => b.Name == "core_char_111_20261216_041500.dat");
+        Assert.Contains(list, b => b.Name == "core_char_111_20261216_041500_2.dat");
+        Assert.Contains(list, b => b.Name == "core_user_7.dat");
+        Assert.DoesNotContain(list, b => b.Name == "not_a_backup.dat");
+    }
+
     // ---------------- 还原 ----------------
 
     [Fact]
@@ -177,6 +204,39 @@ public class BackupCoreTests : IDisposable
 
         Assert.True(result.Success, result.Message);
         Assert.Equal("备份内容", File.ReadAllText(Path.Combine(target, "backup_file.dat")));
+    }
+
+    [Theory]
+    [InlineData("core_char_2112337288.dat", "core_char_2112337288.dat")]
+    [InlineData("core_char_2112337288_20261216_041500.dat", "core_char_2112337288.dat")]
+    [InlineData("core_char_2112337288_20261216_041500_2.dat", "core_char_2112337288.dat")]
+    [InlineData("core_user_123_20261216_041500.dat", "core_user_123.dat")]
+    [InlineData("backup_file.dat", "backup_file.dat")]
+    public void JieXiYuanShiWenJianMingStripsTimestamp(string backupName, string expected)
+    {
+        Assert.Equal(expected, BackupCore.JieXiYuanShiWenJianMing(backupName));
+    }
+
+    [Fact]
+    public void RestoreTimestampedBackupWritesOriginalFileName()
+    {
+        string backupFile = PathOf("core_char_2112337288_20261216_041500.dat");
+        File.WriteAllText(backupFile, "备份内容");
+        string target = PathOf("target_timestamp");
+        Directory.CreateDirectory(target);
+
+        BackupItem item = new BackupItem
+        {
+            Name = Path.GetFileName(backupFile),
+            Path = backupFile,
+            IsFile = true
+        };
+        var result = _core.Restore(item, target, null);
+
+        Assert.True(result.Success, result.Message);
+        // 写回游戏认的原名，而不是带时间戳的备份文件名
+        Assert.True(File.Exists(Path.Combine(target, "core_char_2112337288.dat")));
+        Assert.False(File.Exists(Path.Combine(target, "core_char_2112337288_20261216_041500.dat")));
     }
 
     [Fact]

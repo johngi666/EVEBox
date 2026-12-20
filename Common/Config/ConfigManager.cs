@@ -202,6 +202,70 @@ namespace EVEBox.Common.Config
         }
 
         /// <summary>
+        /// 获取备份备注（键 = 备份文件名或备份文件夹名）
+        /// </summary>
+        public Dictionary<string, string> GetBackupRemarks()
+        {
+            return _config.BackupRemarks ?? new Dictionary<string, string>();
+        }
+
+        /// <summary>
+        /// 获取单条备份备注；没有时返回空字符串
+        /// </summary>
+        public string GetBackupRemark(string backupName)
+        {
+            if (string.IsNullOrEmpty(backupName)) return "";
+            var remarks = GetBackupRemarks();
+            return remarks.TryGetValue(backupName, out string remark) ? (remark ?? "") : "";
+        }
+
+        /// <summary>
+        /// 保存单条备份备注；内容为空则删除该条目
+        /// </summary>
+        public void SaveBackupRemark(string backupName, string remark)
+        {
+            if (string.IsNullOrEmpty(backupName)) return;
+
+            if (_config.BackupRemarks == null)
+                _config.BackupRemarks = new Dictionary<string, string>();
+
+            if (string.IsNullOrWhiteSpace(remark))
+            {
+                if (_config.BackupRemarks.ContainsKey(backupName))
+                    _config.BackupRemarks.Remove(backupName);
+            }
+            else
+            {
+                _config.BackupRemarks[backupName] = remark.Trim();
+            }
+            Save();
+        }
+
+        /// <summary>
+        /// 删除单条备份备注（备份被删除时调用）
+        /// </summary>
+        public void RemoveBackupRemark(string backupName)
+        {
+            if (string.IsNullOrEmpty(backupName)) return;
+            if (_config.BackupRemarks != null && _config.BackupRemarks.ContainsKey(backupName))
+            {
+                _config.BackupRemarks.Remove(backupName);
+                Save();
+            }
+        }
+
+        /// <summary>
+        /// 清空所有备份备注（删除全部备份时调用）
+        /// </summary>
+        public void ClearBackupRemarks()
+        {
+            if (_config.BackupRemarks == null) return;
+            if (_config.BackupRemarks.Count == 0) return;
+            _config.BackupRemarks.Clear();
+            Save();
+        }
+
+        /// <summary>
         /// 获取备份路径（默认桌面/EVE配置备份）
         /// 配置了 BackupPath 就用配置的（目录不存在时备份时会自动创建）
         /// </summary>
@@ -272,5 +336,10 @@ namespace EVEBox.Common.Config
         /// 用户备注字典 Key: 用户数字ID, Value: 备注文字
         /// </summary>
         public Dictionary<string, string> UserRemarks { get; set; } = new Dictionary<string, string>();
+
+        /// <summary>
+        /// 备份备注字典 Key: 备份文件名或备份文件夹名, Value: 备注文字
+        /// </summary>
+        public Dictionary<string, string> BackupRemarks { get; set; } = new Dictionary<string, string>();
     }
 }

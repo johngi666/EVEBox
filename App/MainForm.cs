@@ -765,6 +765,8 @@ namespace EVEBox.App
 
             // ★★★ 绑定用户备注编辑事件 ★★★
             _rightPanel.UserRemarkEdited += OnUserRemarkEdited;
+            // 备份备注编辑事件
+            _rightPanel.BeiFenBeiZhuBianJi += OnBeiFenBeiZhuBianJi;
 
             _rightPanel.DgvUserFiles.CellClick += (s, e) => _dataGridViewHandler.OnUserFileCellClick(s as DataGridView, e);
             _rightPanel.DgvCharFiles.CellClick += (s, e) => _dataGridViewHandler.OnCharFileCellClick(s as DataGridView, e);
@@ -806,6 +808,30 @@ namespace EVEBox.App
             }
 
             _logService.Log("用户备注", string.IsNullOrEmpty(e.Remark) ? "删除" : "更新", $"{e.UserId} → {e.Remark}");
+        }
+
+        // ===== 备份备注编辑事件处理 =====
+        private void OnBeiFenBeiZhuBianJi(object sender, BeiFenBeiZhuBianJiCanShu e)
+        {
+            if (string.IsNullOrEmpty(e.BackupName)) return;
+
+            string beiZhu = e.Remark ?? "";
+            _configManager.SaveBackupRemark(e.BackupName, beiZhu);
+
+            // 把单元格更新为保存后的内容（去掉首尾空格）
+            string xianShi = PrivacyMode.Enabled ? PrivacyMode.MaskText(beiZhu) : beiZhu;
+            foreach (DataGridViewRow row in _rightPanel.DgvBackups.Rows)
+            {
+                BackupItem item = row.Tag as BackupItem;
+                if (item != null && item.Name == e.BackupName)
+                {
+                    row.Cells[1].Value = xianShi;
+                    break;
+                }
+            }
+
+            _logService.Log("备份备注", string.IsNullOrEmpty(beiZhu) ? "删除" : "更新",
+                $"{e.BackupName} → {beiZhu}");
         }
 
         private async Task OnServerChanged(string newServer)
@@ -957,9 +983,13 @@ namespace EVEBox.App
                     foreach (var item in items)
                     {
                         // 备份名里含备注/ID/角色名，按当前隐私状态重新遮蔽
+                        string beiZhu = _configManager.GetBackupRemark(item.Name);
+                        string beiZhuXianShi = PrivacyMode.Enabled ? PrivacyMode.MaskText(beiZhu) : beiZhu;
+
                         int rowIndex = _rightPanel.DgvBackups.Rows.Add(
                             BackupDisplayName(item),
-                            item.CreatedAt.ToString("MM-dd HH:mm"),
+                            beiZhuXianShi,
+                            item.CreatedAt.ToString("MM-dd HH:mm:ss"),
                             "📂",
                             "↩️",
                             "🗑️"
