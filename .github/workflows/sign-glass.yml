@@ -1,0 +1,115 @@
+# EVE BOX Glass 代码签名（SignPath Foundation 免费开源签名）
+#
+# 申请通过后需要在 GitHub 仓库配置：
+#   Settings → Secrets and variables → Actions
+#     Secrets   : SIGNPATH_API_TOKEN      （SignPath 里创建的 API Token，只需 submitter 权限）
+#     Variables : SIGNPATH_ORGANIZATION_ID
+#                 SIGNPATH_PROJECT_SLUG
+#                 SIGNPATH_SIGNING_POLICY_SLUG
+#
+# 说明：
+# - SignPath 要求签名请求之前的所有 job 都跑在 GitHub 托管 runner 上（这里 windows-latest）。
+# - 每次签名都必须在 SignPath 页面手动批准（Approver 角色）。
+# - Artifact Configuration 见 docs/signpath/artifact-configuration.xml，
+#   其中 product-version / file-version 两个参数由这里从 exe 属性里读出后传入。
+name: Sign EVE BOX Glass
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "可选：签名后要创建/更新的 Release tag（如 v6.21）"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  build-and-sign:
+    runs-on: windows-latest
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 .NET SDK（版本由 global.json 决定）
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: 发布玻璃版（未签名）
+        shell: pwsh
+        run: |
+          dotnet publish EVEBoxGlass/EVEBoxGlass.csproj -c Release -r win-x64 -o out/glass --nologo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: 读取版本信息（用于 SignPath 元数据限制）
+        id: meta
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD 'out/glass/EVE BOX Glass.exe'
+          $vi = (Get-Item -LiteralPath $exe).VersionInfo
+          "version=$($vi.ProductVersion)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "fileVersion=$($vi.FileVersion)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: 上传未签名构建产物
+        id: upload-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: EVE-BOX-Glass-unsigned
+          path: out/glass/EVE BOX Glass.exe
+          if-no-files-found: error
+
+      - name: 提交 SignPath 签名请求（需在 SignPath 页面手动批准）
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 1800
+          output-artifact-directory: signed
+          parameters: |
+            version: "${{ steps.meta.outputs.version }}"
+            fileVersion: "${{ steps.meta.outputs.fileVersion }}"
+
+      - name: 校验签名并生成 SHA256
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path signed -Recurse -Filter '*.exe' | Select-Object -First 1
+          if (-not $exe) { Write-Error '找不到签名后的 exe'; exit 1 }
+          $sig = Get-AuthenticodeSignature -LiteralPath $exe.FullName
+          Write-Host ("Signature: {0} / {1}" -f $sig.Status, $sig.SignerCertificate.Subject)
+          if ($sig.Status -ne 'Valid') { Write-Error "签名校验失败：$($sig.Status)"; exit 1 }
+          $hash = (Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256).Hash.ToLower()
+          "$hash  $($exe.Name)" | Out-File -FilePath 'signed/SHA256SUMS.txt' -Encoding ascii
+          Get-Content 'signed/SHA256SUMS.txt'
+
+      - name: 上传已签名产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: EVE-BOX-Glass-signed
+          path: signed/**
+          if-no-files-found: error
+
+      - name: 创建或更新 GitHub Release（填了 release_tag 时）
+        if: ${{ github.event.inputs.release_tag != '' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.event.inputs.release_tag }}"
+          $exe = Get-ChildItem -Path signed -Recurse -Filter '*.exe' | Select-Object -First 1
+          if (-not $exe) { exit 1 }
+          $null = gh release view $tag 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag $exe.FullName --title "EVE BOX $tag" --notes "Signed build of EVE BOX Glass. Free code signing provided by SignPath.io, certificate by SignPath Foundation."
+          } else {
+            gh release upload $tag $exe.FullName --clobber
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

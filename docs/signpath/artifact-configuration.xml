@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath 项目里的 Artifact Configuration（默认配置）：
+  把这段粘贴到 SignPath 后台 Project → Artifact Configurations，slug 建议 glass-exe，并设为默认。
+  GitHub Actions 上传的未签名产物是 ZIP，里面只有 EVE BOX Glass.exe 一个文件；
+  这里额外用元数据限制校验 exe 的产品名/版本/公司/版权（版本由工作流传入的 version / fileVersion 参数）。
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+    <parameter name="fileVersion" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="EVE BOX Glass.exe"
+             product-name="EVE BOX"
+             product-version="${version}"
+             file-version="${fileVersion}"
+             company-name="醉晚月"
+             copyright="Copyright © 2026 醉晚月">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>
