@@ -23,6 +23,8 @@
     <PublishReadyToRun>false</PublishReadyToRun>
     <PublishTrimmed>false</PublishTrimmed>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <!-- 单文件内托管程序集压缩：195MB → 约 80MB（启动时在内存解压，略增启动耗时） -->
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3277</MSBuildWarningsAsMessages>
   </PropertyGroup>
   <ItemGroup>

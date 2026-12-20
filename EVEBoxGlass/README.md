@@ -123,3 +123,9 @@ Windows SmartScreen、腾讯电脑管家、360、火绒等以「未知发布者 
 - 不在发布包里做加壳、混淆、UPX 压缩。
 - 如果误报仍多，可考虑改成**非单文件发布**（文件夹分发 / framework-dependent），
   自解压单文件是国产杀软启发式命中率较高的形态；代价是分发不再是单个 exe。
+
+## 发布体积
+
+- 自包含单文件默认启用 `EnableCompressionInSingleFile`：约 **80 MB**（未压缩约 195 MB；启动时内存解压，启动到窗口约 2.7 秒）。
+- 体积大头：.NET 8/WindowsDesktop 运行时、`Microsoft.Windows.SDK.NET.dll`（WinRT 投影，约 25 MB，用于 HostBackdropBrush 合成）、WinForms/WPF 运行库、内置星系数据。
+- 进一步缩小只能靠「框架依赖发布」（需要用户安装 .NET 8 Desktop Runtime）或去掉 WinRT 合成层改走 DWM Acrylic；不建议对 WinForms/WebView2 启用裁剪。
