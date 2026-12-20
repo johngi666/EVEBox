@@ -797,6 +797,25 @@
   }
 
   // ----- 使用说明 / 日志 / 更新 -----
+  function appendHelpLine(host, text) {
+    var div = el('div', 'help-line');
+    if (text === '') { div.textContent = ' '; host.appendChild(div); return; }
+    var re = /https?:\/\/[^\s]+/g;
+    var last = 0, m;
+    while ((m = re.exec(text))) {
+      if (m.index > last) div.appendChild(document.createTextNode(text.slice(last, m.index)));
+      var a = el('a', 'help-link', m[0]);
+      a.href = m[0];
+      a.dataset.url = m[0];
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.title = '在浏览器中打开';
+      div.appendChild(a);
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) div.appendChild(document.createTextNode(text.slice(last)));
+    host.appendChild(div);
+  }
   function renderHelp(text) {
     var host = $('helpContent');
     host.innerHTML = '';
@@ -838,7 +857,7 @@
         host.appendChild(grid);
         continue;
       }
-      host.appendChild(el('div', 'help-line', line === '' ? ' ' : line));
+      appendHelpLine(host, line);
       i++;
     }
   }
@@ -910,6 +929,12 @@
     $('btnCheckUpdate').addEventListener('click', checkUpdate);
     $('btnGithub').addEventListener('click', function () { openUrl('https://github.com/johngi666/EVEBox'); });
     $('btnGitee').addEventListener('click', function () { openUrl('https://gitee.com/minisangel/EVEBox'); });
+    $('helpContent').addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a.help-link') : null;
+      if (!a) return;
+      e.preventDefault();
+      eb('openUrl', { url: a.dataset.url }).catch(function (err) { toast('打开失败：' + err.message); });
+    });
     loadShipTag();
   }
 
