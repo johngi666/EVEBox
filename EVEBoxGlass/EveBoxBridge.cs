@@ -21,7 +21,7 @@ namespace EVEBoxGlass
     /// BackupCore / RecycleBin / ServerInfo。
     /// 通信：页面(iframe) -> shell.js -> 宿主 Receive("eb1:...") -> 本类 -> PostWebMessageAsJson
     /// </summary>
-    public sealed class EveBoxBridge
+    public sealed partial class EveBoxBridge
     {
         readonly Action<string> send;
         readonly ConfigManager configManager;
@@ -66,7 +66,7 @@ namespace EVEBoxGlass
                 case "deleteAllBackups": _ = Task.Run(() => DeleteAllBackups(id)); break;
                 case "saveBackupRemark": SaveBackupRemark(id, data); break;
                 case "showBackup": ShowBackup(id, data); break;
-                default: Error(id, "未知命令: " + cmd); break;
+                default: if (!TryHandleExtra(id, cmd, data)) Error(id, "未知命令: " + cmd); break;
             }
         }
 

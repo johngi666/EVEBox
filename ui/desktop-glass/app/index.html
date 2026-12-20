@@ -20,6 +20,7 @@
       <button class="nav-item" data-page="update">更新</button>
       <button class="nav-item" id="btnPrivacy">隐私模式：关</button>
       <button class="nav-item" id="btnTheme">夜间模式</button>
+      <button class="nav-item" id="btnShipTag">舰船标签：…</button>
     </nav>
     <div class="status">
       <div class="status-title">服务器状态</div>
@@ -86,9 +87,82 @@
       </section>
     </div>
 
-    <div id="other-page" class="dg-card other-page" hidden>
-      <div class="title" id="otherTitle"></div>
-      <div class="subtitle dg-muted">该页面待迁移到新 UI（PoC 阶段）。</div>
+    <!-- ================= 配置方案管理 ================= -->
+    <div id="page-scheme" class="page" hidden>
+      <section class="dg-card toolbar">
+        <div class="server-row">
+          <span class="label">配置方案管理</span>
+          <span class="dg-muted" id="schemeCount"></span>
+          <span class="grow"></span>
+          <button class="dg-chip" id="btnSchemeAdd">添加方案文件夹</button>
+          <button class="dg-action" id="btnSchemeCreate">新建方案</button>
+        </div>
+        <div class="folder-path dg-muted" id="schemeParent"></div>
+      </section>
+      <section class="dg-card table-card backup-card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>方案名</th><th>文件夹</th><th>最近使用</th><th class="col-act">切换</th><th class="col-act">更新</th><th class="col-act">备份</th><th class="col-act">还原</th><th class="col-act">移除</th><th class="col-act">打开</th></tr></thead>
+            <tbody id="schemeRows"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================= 其他工具 ================= -->
+    <div id="page-tools" class="page" hidden>
+      <div class="tools-layout">
+        <section class="dg-card tools-nav" id="toolsNav">
+          <button class="tool-item active" data-tool="chat">查看聊天记录</button>
+          <button class="tool-item" data-tool="cfgimport">配置方案导入</button>
+          <button class="tool-item" data-tool="planting">种菜模板导入</button>
+          <button class="tool-item" data-tool="fitting">装配方案导入</button>
+          <button class="tool-item" data-tool="overview">总览模板导入</button>
+          <button class="tool-item" data-tool="distance">星系间距查询</button>
+          <button class="tool-item" data-tool="scanner">舰载扫描</button>
+        </section>
+        <section class="dg-card tool-content" id="toolContent"></section>
+      </div>
+    </div>
+
+    <!-- ================= 使用说明 ================= -->
+    <div id="page-help" class="page" hidden>
+      <section class="dg-card table-card backup-card">
+        <div class="table-wrap">
+          <pre id="helpContent" class="help-pre"></pre>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================= 操作日志 ================= -->
+    <div id="page-logs" class="page" hidden>
+      <section class="dg-card toolbar">
+        <div class="server-row">
+          <span class="label">操作日志</span>
+          <span class="grow"></span>
+          <button class="dg-chip" id="btnLogsRefresh">刷新</button>
+          <button class="dg-chip" id="btnLogsClear">清空</button>
+        </div>
+      </section>
+      <section class="dg-card table-card backup-card">
+        <div class="table-wrap"><div id="logList" class="log-list"></div></div>
+      </section>
+    </div>
+
+    <!-- ================= 更新 ================= -->
+    <div id="page-update" class="page" hidden>
+      <section class="dg-card toolbar">
+        <div class="server-row">
+          <span class="label">更新</span>
+          <span class="grow"></span>
+          <button class="dg-chip" id="btnGithub">GitHub</button>
+          <button class="dg-chip" id="btnGitee">Gitee</button>
+          <button class="dg-action" id="btnCheckUpdate">检查更新</button>
+        </div>
+      </section>
+      <section class="dg-card table-card backup-card">
+        <div class="table-wrap"><div id="updateContent" class="tool-content"></div></div>
+      </section>
     </div>
   </main>
 </div>

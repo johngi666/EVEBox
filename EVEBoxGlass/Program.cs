@@ -42,6 +42,15 @@ namespace EVEBoxGlass
             }
             Directory.SetCurrentDirectory(configDir);
 
+            // 与旧版 MainForm 启动时一致：把内置模板释放到 文档\EVE\templates
+            try
+            {
+                EVEBox.OtherTools.TemplateImport.BuiltInTemplateResource.QueBaoDaoChu(
+                    EVEBox.OtherTools.TemplateImport.BuiltInTemplateResource.MoBanGenMuLu,
+                    (op, status, details) => { });
+            }
+            catch { }
+
             var configManager = new ConfigManager();
             var http = new HttpClient();
             var fileListService = new FileListService(

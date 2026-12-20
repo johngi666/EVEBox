@@ -273,19 +273,20 @@
 
   // ==================== 导航与状态 ====================
   function switchPage(page) {
-    if (page !== 'sync' && page !== 'backup') {
-      var label = page === 'scheme' ? '配置方案管理' : page === 'tools' ? '其他工具' : page === 'help' ? '使用说明' : page === 'logs' ? '操作日志' : '更新';
-      toast('「' + label + '」页面待迁移到新 UI（PoC 阶段）');
-      return;
-    }
+    var pages = ['sync', 'backup', 'scheme', 'tools', 'help', 'logs', 'update'];
+    if (pages.indexOf(page) < 0) return;
     currentPage = page;
     Array.prototype.forEach.call(document.querySelectorAll('#nav .nav-item[data-page]'), function (b) {
       b.classList.toggle('active', b.dataset.page === page);
     });
-    $('page-sync').hidden = page !== 'sync';
-    $('page-backup').hidden = page !== 'backup';
+    pages.forEach(function (p) { $('page-' + p).hidden = p !== page; });
     if (page === 'sync') renderTables();
-    else loadBackupList();
+    else if (page === 'backup') loadBackupList();
+    else if (page === 'scheme') loadSchemes();
+    else if (page === 'tools') switchTool(currentTool);
+    else if (page === 'help') loadHelp();
+    else if (page === 'logs') loadLogs();
+    else if (page === 'update') loadUpdate();
   }
   function renderStatus(map) {
     var box = $('statusList');
@@ -331,6 +332,7 @@
       updateButtons();
       renderTables();
       if (currentPage === 'backup') renderBackupTable();
+      eb('savePrivacy', { enabled: state.privacy }).catch(function () {});
     });
     $('btnTheme').addEventListener('click', function () {
       var dg = window.DesktopGlass;
@@ -344,6 +346,7 @@
     });
     $('btnBackupNow').addEventListener('click', backupNow);
     $('btnDeleteAllBackups').addEventListener('click', deleteAllBackups);
+    initExtra();
 
     eb('state').then(function (s) {
       state = Object.assign(state, s || {});
@@ -366,5 +369,315 @@
       $('folderPath').textContent = '宿主桥不可用：' + (e && e.message ? e.message : e);
     });
   }
+
+  // ==================== 其余页面 ====================
+  var schemeList = [], helpLoaded = false, updateInfo = null, shipTagEnabled = false;
+  var currentTool = 'chat';
+  var TEMPLATE_MODULES = { cfgimport: 'ConfigSchemeImport', planting: 'PlantingTemplate', fitting: 'FittingPlan', overview: 'OverviewTemplate' };
+
+  function callGuarded(cmd, baseData, extraMsg) {
+    function call(force) { return eb(cmd, Object.assign({}, baseData, { force: !!force }), 180000); }
+    return call(false).then(function (res) {
+      if (res && res.needCloseClient) {
+        return confirmDialog('检测到 EVE 客户端正在运行', (extraMsg ? extraMsg + '\n\n' : '') + '是否一键关闭所有 EVE 客户端并继续？', '关闭并继续').then(function (ok) {
+          return ok ? call(true) : null;
+        });
+      }
+      return res;
+    });
+  }
+  function inputDialog(title, text, placeholder) {
+    return new Promise(function (resolve) {
+      var mask = el('div', 'modal-mask');
+      var dlg = el('div', 'dg-dialog modal');
+      dlg.appendChild(el('div', 'modal-title', title));
+      if (text) dlg.appendChild(el('div', 'modal-text', text));
+      var input = document.createElement('input');
+      input.className = 'modal-input';
+      input.placeholder = placeholder || '';
+      dlg.appendChild(input);
+      var row = el('div', 'modal-actions');
+      var cancel = el('button', 'dg-chip', '取消');
+      var ok = el('button', 'dg-action', '确定');
+      cancel.addEventListener('click', function () { mask.remove(); resolve(''); });
+      ok.addEventListener('click', function () { var v = input.value.trim(); mask.remove(); resolve(v); });
+      input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } });
+      row.appendChild(cancel); row.appendChild(ok);
+      dlg.appendChild(row); mask.appendChild(dlg);
+      document.body.appendChild(mask); input.focus();
+    });
+  }
+  function openUrl(url) { eb('openUrl', { url: url }).catch(function (e) { toast('打开失败：' + e.message); }); }
+
+  // ----- 配置方案管理 -----
+  function loadSchemes() {
+    return eb('schemeList').then(function (res) { schemeList = res.schemes || []; renderSchemes(); })
+      .catch(function (e) { toast('读取方案失败：' + e.message); });
+  }
+  function renderSchemes() {
+    var body = $('schemeRows'); body.innerHTML = '';
+    $('schemeCount').textContent = '(' + schemeList.length + '个方案)';
+    $('schemeParent').textContent = '当前配置文件夹：' + (state.folder || '（未配置）');
+    if (!schemeList.length) {
+      var tr = el('tr'), td = el('td', 'empty', '暂无配置方案'); td.colSpan = 9; tr.appendChild(td); body.appendChild(tr); return;
+    }
+    schemeList.forEach(function (s) {
+      var tr = el('tr');
+      tr.appendChild(el('td', '', s.name));
+      tr.appendChild(el('td', 'path-cell', s.folderPath));
+      tr.appendChild(el('td', 'time', s.lastUsed || '从未'));
+      tr.appendChild(cellButton('切换', function () { schemeSwitch(s); }));
+      tr.appendChild(cellButton('更新', function () { schemeUpdate(s); }));
+      tr.appendChild(cellButton('备份', function () { schemeBackup(s); }));
+      tr.appendChild(cellButton('还原', function () { schemeRestore(s); }));
+      tr.appendChild(cellButton('移除', function () { schemeRemove(s); }));
+      tr.appendChild(cellButton('打开', function () { eb('schemeShow', { id: s.id }).catch(function (e) { toast(e.message); }); }));
+      body.appendChild(tr);
+    });
+  }
+  function schemeSwitch(s) {
+    confirmDialog('确认切换', '确定将 [' + s.name + '] 切换到父文件夹吗？\n\n此操作将用方案文件覆盖当前配置。', '切换').then(function (ok) {
+      if (!ok) return;
+      toast('正在切换…');
+      callGuarded('schemeSwitch', { id: s.id }, '切换方案会覆盖当前配置。').then(function (r) {
+        if (!r) return;
+        toast('切换完成：' + r.name);
+        return loadSchemes();
+      }).catch(function (e) { toast('切换失败：' + e.message); });
+    });
+  }
+  function schemeUpdate(s) {
+    confirmDialog('确认更新', '将父文件夹配置更新到 [' + s.name + ']？', '更新').then(function (ok) {
+      if (!ok) return;
+      toast('正在更新…');
+      callGuarded('schemeUpdate', { id: s.id }, '更新方案会写入方案文件夹。').then(function (r) {
+        if (!r) return;
+        toast('更新完成：' + r.name);
+        return loadSchemes();
+      }).catch(function (e) { toast('更新失败：' + e.message); });
+    });
+  }
+  function schemeBackup(s) {
+    toast('正在备份方案…');
+    eb('schemeBackup', { id: s.id }, 120000).then(function (r) { toast('备份完成：' + r.backupPath); })
+      .catch(function (e) { toast('备份失败：' + e.message); });
+  }
+  function schemeRestore(s) {
+    eb('pickFolder', { title: '选择要还原的备份文件夹' }, 600000).then(function (p) {
+      if (!p || !p.path) return;
+      return callGuarded('schemeRestore', { id: s.id, path: p.path }, '还原会覆盖方案文件夹。').then(function (r) {
+        if (r) toast('还原完成：' + r.name);
+      });
+    }).catch(function (e) { toast('还原失败：' + e.message); });
+  }
+  function schemeRemove(s) {
+    confirmDialog('确认移除', '确定要从列表移除 [' + s.name + '] 吗？\n\n只会从列表移除，不会删除磁盘上的方案文件夹。', '移除').then(function (ok) {
+      if (!ok) return;
+      eb('schemeRemove', { id: s.id }).then(function () { toast('已移除'); return loadSchemes(); })
+        .catch(function (e) { toast('移除失败：' + e.message); });
+    });
+  }
+  function schemeAdd() {
+    eb('pickFolder', { title: '选择配置方案文件夹' }, 600000).then(function (p) {
+      if (!p || !p.path) return;
+      return eb('schemeAdd', { path: p.path }).then(function (r) { toast('已添加：' + r.name); return loadSchemes(); });
+    }).catch(function (e) { toast('添加失败：' + e.message); });
+  }
+  function schemeCreate() {
+    inputDialog('新建配置方案', '将在服务器配置根目录下创建新的方案文件夹，名称：', '方案名称').then(function (name) {
+      if (!name) return;
+      eb('schemeCreate', { name: name }).then(function (r) { toast('已创建：' + r.name); return loadSchemes(); })
+        .catch(function (e) { toast('创建失败：' + e.message); });
+    });
+  }
+
+  // ----- 其他工具 -----
+  function switchTool(tool) {
+    currentTool = tool;
+    Array.prototype.forEach.call(document.querySelectorAll('#toolsNav .tool-item'), function (b) { b.classList.toggle('active', b.dataset.tool === tool); });
+    var box = $('toolContent'); box.innerHTML = '';
+    if (tool === 'chat') {
+      box.appendChild(el('div', 'title', '查看聊天记录'));
+      box.appendChild(el('div', 'subtitle dg-muted', '该页面尚未迁移到新 UI；旧版功能仍可在 EVE BOX.exe 中使用。'));
+      return;
+    }
+    if (tool === 'scanner') {
+      box.appendChild(el('div', 'title', '舰载扫描'));
+      box.appendChild(el('div', 'subtitle dg-muted', '开发中…\n\n有 bug 或者建议请游戏内邮件联系：曙光服-醉晚月'));
+      return;
+    }
+    if (tool === 'distance') { renderDistanceTool(box); return; }
+    renderTemplateTool(box, TEMPLATE_MODULES[tool]);
+  }
+  function renderTemplateTool(box, module) {
+    box.appendChild(el('div', 'dg-muted', '加载中…'));
+    eb('templateList', { module: module }).then(function (res) {
+      box.innerHTML = '';
+      box.appendChild(el('div', 'title', res.title));
+      box.appendChild(el('div', 'subtitle dg-muted', res.desc || ''));
+      box.appendChild(el('div', 'folder-path dg-muted', '目标文件夹：' + (res.targetFolder || '（未配置）')));
+      box.appendChild(el('div', 'folder-path dg-muted', '内置模板目录：' + (res.builtinFolder || '')));
+      var row = el('div', 'server-row'); row.style.margin = '10px 0';
+      var btnOpen = el('button', 'dg-chip', '打开目标文件夹');
+      btnOpen.addEventListener('click', function () { eb('templateOpenTarget', { module: module }).catch(function (e) { toast(e.message); }); });
+      row.appendChild(btnOpen);
+      var btnCustom = el('button', 'dg-chip', res.isFolder ? '自定义模板包导入…' : '自定义模板导入…');
+      btnCustom.addEventListener('click', function () {
+        (res.isFolder
+          ? eb('pickFolder', { title: '选择' + (res.fileDesc || '模板') + '文件夹' }, 600000)
+          : eb('pickFile', { title: '选择' + (res.fileDesc || '模板') + '文件', filter: res.filter ? (res.fileDesc + ' 文件|' + res.filter + '|所有文件|*.*') : '所有文件|*.*' }, 600000)
+        ).then(function (p) {
+          if (!p || !p.path) return;
+          importSource({ source: p.path });
+        }).catch(function (e) { toast(e.message); });
+      });
+      row.appendChild(btnCustom);
+      box.appendChild(row);
+      box.appendChild(el('div', 'tool-subtitle', '内置模板'));
+      if (!(res.builtin || []).length) box.appendChild(el('div', 'dg-muted', '暂无内置模板，可把模板放进内置模板目录后重新打开本页。'));
+      (res.builtin || []).forEach(function (item) {
+        var r = el('div', 'tool-row');
+        r.appendChild(el('span', '', item.summary ? (item.name + ' — ' + item.summary) : item.name));
+        var b = el('button', 'row-btn', '导入');
+        b.addEventListener('click', function () { importSource({ builtinName: item.name }); });
+        r.appendChild(b); box.appendChild(r);
+      });
+      box.appendChild(el('div', 'tool-subtitle', '该文件夹中已有'));
+      var files = res.targetFiles || [];
+      box.appendChild(el('div', 'dg-muted', files.length ? files.join('、') : '（暂无文件）'));
+      var result = el('div', 'tool-result dg-muted', '');
+      box.appendChild(result);
+      function importSource(extra) {
+        confirmDialog('确认导入', '导入到：\n' + res.targetFolder + '\n\n是否继续？', '导入').then(function (ok) {
+          if (!ok) return;
+          callGuarded('templateImport', Object.assign({ module: module }, extra), '导入会覆盖目标文件夹中的同名文件。').then(function (r) {
+            if (!r) return;
+            result.textContent = r.message || '导入完成';
+            toast((r.message || '导入完成').split('\n')[0]);
+          }).catch(function (e) { result.textContent = '导入失败：' + e.message; toast('导入失败：' + e.message); });
+        });
+      }
+    }).catch(function (e) { box.innerHTML = ''; box.appendChild(el('div', 'dg-muted', '读取失败：' + e.message)); });
+  }
+  function renderDistanceTool(box) {
+    box.appendChild(el('div', 'title', '星系间距查询'));
+    box.appendChild(el('div', 'subtitle dg-muted', '按名称、拼音首字母或 ID 搜索星系，计算两点间的光年距离（数据来自 c3q 市场数据，首次查询需要联网，可能需要几秒）。'));
+    var row = el('div', 'server-row');
+    var sel = document.createElement('select');
+    ['曙光服', '晨曦服', '宁静服'].forEach(function (n) { var o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
+    row.appendChild(el('span', 'label', '服务器：')); row.appendChild(sel);
+    box.appendChild(row);
+    function pickBox(label) {
+      var wrap = el('div', 'tool-pick');
+      wrap.appendChild(el('div', 'tool-subtitle', label));
+      var input = document.createElement('input'); input.className = 'remark-input'; input.placeholder = '输入星系名 / 拼音首字母 / ID'; wrap.appendChild(input);
+      var list = el('div', 'suggest-list'); wrap.appendChild(list);
+      var chosen = null;
+      input.addEventListener('input', function () {
+        var q = input.value.trim(); chosen = null; list.innerHTML = '';
+        if (!q) return;
+        clearTimeout(input._t);
+        input._t = setTimeout(function () {
+          eb('distanceSearch', { server: sel.value, query: q }, 30000).then(function (res) {
+            list.innerHTML = '';
+            (res.systems || []).forEach(function (s) {
+              var b = el('button', 'suggest-item', s.name + '  ' + s.id + '  ' + Number(s.security || 0).toFixed(1));
+              b.addEventListener('click', function () { chosen = s; input.value = s.name; list.innerHTML = ''; });
+              list.appendChild(b);
+            });
+            if (!(res.systems || []).length) list.appendChild(el('div', 'dg-muted', '没有匹配的星系'));
+          }).catch(function (e) { toast('查询失败：' + e.message); });
+        }, 250);
+      });
+      return { wrap: wrap, get: function () { return chosen; } };
+    }
+    var from = pickBox('起点'); var to = pickBox('终点');
+    box.appendChild(from.wrap); box.appendChild(to.wrap);
+    var go = el('button', 'dg-action', '计算距离');
+    var result = el('div', 'tool-result', '');
+    go.addEventListener('click', function () {
+      var f = from.get(), t = to.get();
+      if (!f || !t) { toast('请先从候选列表中分别点选起点和终点星系'); return; }
+      eb('distanceCalc', { server: sel.value, fromId: f.id, toId: t.id }, 30000).then(function (r) {
+        result.innerHTML = '';
+        result.appendChild(el('div', 'dist-line', r.from.name + '  →  ' + r.to.name));
+        result.appendChild(el('div', 'dist-result', Number(r.lightYears).toFixed(2) + ' 光年'));
+      }).catch(function (e) { toast(e.message); });
+    });
+    box.appendChild(go); box.appendChild(result);
+  }
+
+  // ----- 使用说明 / 日志 / 更新 -----
+  function loadHelp() {
+    if (helpLoaded) return;
+    eb('help').then(function (res) { $('helpContent').textContent = res.content || ''; helpLoaded = true; })
+      .catch(function (e) { $('helpContent').textContent = '加载失败：' + e.message; });
+  }
+  function loadLogs() {
+    eb('logs').then(function (res) {
+      var box = $('logList'); box.innerHTML = '';
+      var list = res.logs || [];
+      if (!list.length) { box.appendChild(el('div', 'dg-muted', '暂无日志')); return; }
+      list.forEach(function (l) { box.appendChild(el('div', 'log-line', l)); });
+    }).catch(function (e) { toast('读取日志失败：' + e.message); });
+  }
+  function loadUpdate() {
+    if (updateInfo) { renderUpdate(); return; }
+    eb('appInfo').then(function (res) { updateInfo = res; renderUpdate(); }).catch(function (e) { toast(e.message); });
+  }
+  function renderUpdate() {
+    var box = $('updateContent'); box.innerHTML = '';
+    box.appendChild(el('div', 'title', 'EVE BOX ' + (updateInfo.version || '')));
+    box.appendChild(el('div', 'subtitle dg-muted', '更新日期：' + (updateInfo.date || '')));
+    box.appendChild(el('div', 'tool-subtitle', '更新内容'));
+    box.appendChild(el('pre', 'update-pre', updateInfo.notes || ''));
+    box.appendChild(el('div', 'subtitle dg-muted', '检查更新会读取线上版本信息；下载与覆盖安装请在浏览器中打开发布页。'));
+  }
+  function checkUpdate() {
+    toast('正在检查更新…');
+    eb('checkUpdate', {}, 30000).then(function (res) {
+      if (!res.isNewer) { toast('当前已是最新版本（' + (res.current || '') + '）'); return; }
+      confirmDialog('发现新版本 ' + (res.latest || ''), (res.notes || '') + '\n\n当前版本：' + (res.current || ''), '打开发布页').then(function (ok) {
+        if (ok) openUrl(res.downloadUrl || (updateInfo && updateInfo.releases) || 'https://github.com/johngi666/EVEBox/releases/latest');
+      });
+    }).catch(function (e) { toast(e.message); });
+  }
+
+  // ----- 舰船标签 -----
+  function loadShipTag() {
+    eb('shipTagState').then(function (r) {
+      shipTagEnabled = !!r.enabled;
+      $('btnShipTag').textContent = '舰船标签：' + (shipTagEnabled ? '开启' : '关闭');
+    }).catch(function () { $('btnShipTag').textContent = '舰船标签：未知'; });
+  }
+  function toggleShipTag() {
+    callGuarded('shipTagToggle', {}, '切换舰船标签会修改 prefs.ini。').then(function (r) {
+      if (!r) return;
+      shipTagEnabled = !!r.enabled;
+      $('btnShipTag').textContent = '舰船标签：' + (shipTagEnabled ? '开启' : '关闭');
+      toast('舰船标签已' + (shipTagEnabled ? '开启' : '关闭'));
+    }).catch(function (e) { toast('切换失败：' + e.message); });
+  }
+
+  function initExtra() {
+    Array.prototype.forEach.call(document.querySelectorAll('#toolsNav .tool-item'), function (btn) {
+      btn.addEventListener('click', function () { switchTool(btn.dataset.tool); });
+    });
+    $('btnShipTag').addEventListener('click', toggleShipTag);
+    $('btnSchemeAdd').addEventListener('click', schemeAdd);
+    $('btnSchemeCreate').addEventListener('click', schemeCreate);
+    $('btnLogsRefresh').addEventListener('click', loadLogs);
+    $('btnLogsClear').addEventListener('click', function () {
+      confirmDialog('清空日志', '确定要清空当前操作日志吗？', '清空').then(function (ok) {
+        if (!ok) return;
+        eb('clearLogs').then(function () { loadLogs(); toast('日志已清空'); }).catch(function (e) { toast(e.message); });
+      });
+    });
+    $('btnCheckUpdate').addEventListener('click', checkUpdate);
+    $('btnGithub').addEventListener('click', function () { openUrl('https://github.com/johngi666/EVEBox'); });
+    $('btnGitee').addEventListener('click', function () { openUrl('https://gitee.com/minisangel/EVEBox'); });
+    loadShipTag();
+  }
+
   init();
 })();

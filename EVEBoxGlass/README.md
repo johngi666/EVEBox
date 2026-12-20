@@ -37,9 +37,17 @@ dotnet publish EVEBoxGlass/EVEBoxGlass.csproj -c Release -r win-x64 -o <输出�
 
 - 配置同步页：真实配置列表（用户/角色、备注、修改时间）、单文件「备份」（复用 BackupCore.BackupSingleFile，带时间戳）
 - 备份管理页：备份列表（名称/备注/时间）、备份当前配置、还原（整目录还原前检测客户端，可一键关闭）、删除（回收站）、删除全部、显示位置、备注编辑（行内）
+- 配置方案管理页：方案列表（名称/文件夹/最近使用）、切换、更新、备份、还原、移除、添加、新建、打开
+- 其他工具：
+  - 配置方案导入（ConfigSchemeImportService）：内置方案包列表、导入（覆盖同类型文件）、自定义包、打开目标
+  - 种菜/装配/总览模板导入（TemplateImportService）：内置模板、自定义导入、打开目标
+  - 星系间距查询（C3qSystemDataSource + SystemSearch + SystemDistanceCalculator）：搜索候选、计算光年距离
+  - 查看聊天记录：尚未迁移（占位，旧版 EVE BOX.exe 仍可用）
+  - 舰载扫描：沿用旧版占位「开发中」
+- 使用说明（HelpText）、操作日志（LogService，新宿主内存日志）、更新（版本信息 + 线上检查 + 打开发布页）
 - 三服在线人数（HttpClient）
-- 隐私模式开关（仅界面遮蔽；备份备注同样遮蔽）、深浅色切换、打开配置目录
-- 其余页面（配置方案、其他工具、使用说明、日志、更新）待迁移
+- 隐私模式开关（界面遮蔽 + 写入配置）、深浅色切换、舰船标签开关、打开配置目录
+- 启动时释放内置模板到 文档\EVE\templates（与旧版一致）
 
 ## 业务桥命令（eb1）
 
@@ -53,6 +61,13 @@ dotnet publish EVEBoxGlass/EVEBoxGlass.csproj -c Release -r win-x64 -o <输出�
 | `deleteBackup` `{name}` / `deleteAllBackups` | 删除（回收站）并清理备注 |
 | `saveBackupRemark` `{name, remark}` | 保存备份备注（空=删除） |
 | `showBackup` `{name}` | 在资源管理器中显示 |
+| `help` / `logs` / `clearLogs` / `appInfo` / `checkUpdate` | 使用说明、操作日志、版本信息与更新检查 |
+| `openUrl` `{url}` | 用默认浏览器打开 http/https 链接 |
+| `pickFolder` / `pickFile` | 宿主端选择文件夹/文件（选完返回路径） |
+| `schemeList` / `schemeSwitch` / `schemeUpdate` / `schemeBackup` / `schemeRestore` / `schemeRemove` / `schemeShow` / `schemeCreate` / `schemeAdd` | 配置方案管理 |
+| `templateList` / `templateImport` / `templateOpenTarget` | 4 类导入（配置方案/种菜/装配/总览） |
+| `distanceSearch` / `distanceCalc` | 星系搜索与间距计算 |
+| `shipTagState` / `shipTagToggle` / `savePrivacy` | 舰船标签开关、隐私模式写入 |
 
 ## 可选调试日志
 
