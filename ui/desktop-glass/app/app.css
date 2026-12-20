@@ -32,9 +32,9 @@ select { font: inherit; color: var(--dg-ink); background: rgb(var(--dg-plate) / 
 .table-title { font-weight: 700; margin-bottom: 8px; }
 .table-wrap { overflow: auto; min-height: 0; flex: 1; }
 table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-th { text-align: left; font-weight: 600; color: var(--dg-muted); padding: 4px 6px; border-bottom: 1px solid var(--dg-stroke); white-space: nowrap; }
+th { text-align: center; font-weight: 600; color: var(--dg-muted); padding: 4px 6px; border-bottom: 1px solid var(--dg-stroke); white-space: nowrap; }
 th.col-act { width: 78px; }
-td { padding: 5px 6px; border-bottom: 1px solid var(--dg-stroke); vertical-align: middle; }
+td { padding: 5px 6px; border-bottom: 1px solid var(--dg-stroke); vertical-align: middle; text-align: center; }
 .time { white-space: nowrap; color: var(--dg-muted); }
 .actions { white-space: nowrap; }
 .row-btn { font: inherit; font-size: 12px; color: var(--dg-accent); background: transparent; border: 1px solid var(--dg-stroke); border-radius: 8px; padding: 2px 8px; margin-right: 4px; cursor: pointer; white-space: nowrap; }
@@ -44,7 +44,7 @@ td { padding: 5px 6px; border-bottom: 1px solid var(--dg-stroke); vertical-align
 .remark-cell { min-width: 90px; }
 .remark-input { font: inherit; font-size: 12.5px; width: 100%; min-width: 80px; color: var(--dg-ink); background: rgb(var(--dg-plate) / .72); border: 1px solid var(--dg-accent); border-radius: 6px; padding: 2px 6px; }
 .remark-input:focus-visible { outline: 2px solid var(--dg-accent); outline-offset: 1px; }
-.empty { color: var(--dg-muted); padding: 10px 4px; }
+.empty { color: var(--dg-muted); padding: 10px 4px; text-align: center; }
 .other-page { display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .other-page[hidden] { display: none !important; }
 /* ===== 全局毛玻璃：卡片/面板透出桌面，仅保留很淡的底色做层级区分 =====
@@ -129,3 +129,6 @@ select, .remark-input, .remark-input:focus, .date-input, .modal-input {
 .chat-char-check { display: flex; gap: 8px; align-items: center; font-size: 12.5px; }
 
 .dg-dialog { background: var(--dg-pop); backdrop-filter: var(--dg-frost); }
+
+/* 表格列统一居中：配置同步（用户/角色名、ID、时间、操作）、备份管理、配置方案管理 */
+.remark-input, .modal-input { text-align: left; }
