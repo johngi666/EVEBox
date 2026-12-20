@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const root = document.documentElement, web = window.chrome.webview;
 const send = (key, value='') => web.postMessage('dg1:'+key+':'+value);
 const set = (key, value) => {
-  if (['theme','blur','transmission','solid','scene','pin'].includes(key))
+  if (['theme','blur','transmission','card','solid','scene','pin'].includes(key))
     send(key, typeof value==='boolean' ? Number(value) : value);
 };
 let current, blurDrag=false, sceneTimeout, frame=0;
@@ -33,6 +33,7 @@ function apply(state){
   root.dataset.dgTheme=state.theme;root.dataset.dgMaterial=state.material;
   root.dataset.dgReduce=state.reduce;root.dataset.max=state.max;
   root.style.setProperty('--dg-transmission',state.transmission);
+  if(typeof state.card==='number'){root.style.setProperty('--dg-alpha',(state.card/100).toString());$('card').value=state.card;$('cx').value=state.card+'%';$('card').disabled=flat;}
   $('title').textContent=document.title=state.title;
   $('theme').value=state.preference;
   $('solid').checked=flat;$('solid').disabled=state.forceSolid;
@@ -67,6 +68,7 @@ $('panel').addEventListener('click',e=>{
 $('theme').onchange=e=>set('theme',e.target.value);
 for(const id of ['scene','solid'])$(id).onchange=e=>set(id,e.target.checked);
 $('transmission').oninput=e=>set('transmission',+e.target.value);
+$('card').oninput=e=>set('card',+e.target.value);
 $('blur').onpointerdown=()=>{
   blurDrag=true;send('drag',1);
   if(current.scene){$('soft').style.filter='blur(32px)';syncScene(+$('blur').value,true)}

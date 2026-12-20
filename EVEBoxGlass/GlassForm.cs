@@ -47,7 +47,7 @@ namespace EVEBoxGlass
 
         bool closed, ready, solid, forced, reduced, night, maximized;
         float dpi = 1;
-        int amount = 8, transmission = 80;
+        int amount = 8, transmission = 80, card = 35;
         string engine = "solid", theme = "system";
 
         bool Opaque => forced || solid || engine == "solid";
@@ -74,6 +74,7 @@ namespace EVEBoxGlass
         {
             Text = "EVE BOX";
             theme = LoadTheme();
+            card = LoadCard();
             AutoScaleMode = AutoScaleMode.None;
             StartPosition = FormStartPosition.Manual;
             FormBorderStyle = FormBorderStyle.Sizable;
@@ -100,6 +101,31 @@ namespace EVEBoxGlass
             }
             catch { }
             return "system";
+        }
+
+        static string CardFile => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EVEBoxGlass", "card.txt");
+
+        static int LoadCard()
+        {
+            try
+            {
+                if (File.Exists(CardFile) && int.TryParse(File.ReadAllText(CardFile).Trim(), out int v))
+                    return Math.Max(0, Math.Min(100, v));
+            }
+            catch { }
+            return 35;
+        }
+
+        void SaveCard()
+        {
+            try
+            {
+                string dir = Path.GetDirectoryName(CardFile);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                File.WriteAllText(CardFile, card.ToString());
+            }
+            catch { }
         }
 
         void SaveTheme()
@@ -198,6 +224,7 @@ namespace EVEBoxGlass
                 max = maximized,
                 blur = amount,
                 transmission = transmission,
+                card = card,
                 cards = true,
                 scene = false,
                 sceneUrl = "",
@@ -274,6 +301,7 @@ namespace EVEBoxGlass
                 case "solid": if (arg == "1" || arg == "0") { solid = arg == "1"; Apply(); } return;
                 case "scene": return;
                 case "transmission": if (int.TryParse(arg, out n) && n >= 0 && n <= 100) { transmission = n; Notify(); } return;
+                case "card": if (int.TryParse(arg, out n) && n >= 0 && n <= 100) { card = n; SaveCard(); Notify(); } return;
                 case "drag": return;
                 case "blur":
                     if (!int.TryParse(arg, out n) || n < 0 || n > 48) return;

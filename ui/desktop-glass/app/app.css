@@ -47,13 +47,11 @@ td { padding: 5px 6px; border-bottom: 1px solid var(--dg-stroke); vertical-align
 .other-page { display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .other-page[hidden] { display: none !important; }
 /* ===== 全局毛玻璃：卡片/面板透出桌面，仅保留很淡的底色做层级区分 =====
-   glass.css 的默认 alpha 下限是 .8，看起来接近实底；这里覆盖 alpha 计算（仍受透光滑杆 --dg-transmission 控制）。
-   日间：透光 80 时约 48% 白；夜间：透光 80 时约 54% 深蓝。 */
+   卡片与标题栏的不透明度由外观面板「卡片不透明度」滑块控制：
+   宿主状态 card(0~100) → shell.js / page.js 写入 inline --dg-alpha（0=全透明，100=不透明）。
+   这里只保留一个兜底值，防止页面同步前闪出 glass.css 默认的 .8 实底。 */
 :root {
-  --dg-alpha: clamp(0.38, calc(0.78 - var(--dg-transmission) * .0038), 0.78);
-}
-:root[data-dg-theme="dark"] {
-  --dg-alpha: clamp(0.46, calc(0.84 - var(--dg-transmission) * .0038), 0.84);
+  --dg-alpha: .35;
 }
 /* 卡片内部再叠一层极淡的对应色，使面板与纯桌面背景有轻微色差 */
 :where(.dg-card) {
