@@ -1,0 +1,61 @@
+/* Prefer an embedded Noto Sans SC when requested. The final generic family covers missing glyphs. */
+:root {
+  --dg-font: DGReading, "Noto Sans SC", "Source Han Sans SC", sans-serif;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px;
+  --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-10: 40px;
+  --dg-radius: 18px; --dg-small: 10px;
+  --dg-base: 245 249 252; --dg-plate: 255 255 255;
+  --dg-ink: #132b3c; --dg-muted: #37495b; --dg-accent: #075064;
+  --dg-stroke: rgb(20 43 63 / .16); --dg-edge: rgb(255 255 255 / .68);
+  --dg-shadow: 0 8px 32px rgb(10 30 50 / .08), inset 0 1px 0 var(--dg-edge);
+  --dg-action: #11556a; --dg-on-action: #fff;
+  --dg-transmission: 80; --dg-floor: .8;
+  --dg-alpha: clamp(var(--dg-floor), calc(1 - var(--dg-transmission) * .002), 1);
+  --dg-paper: rgb(var(--dg-base) / var(--dg-alpha));
+  --dg-pop: rgb(var(--dg-plate) / .94);
+  --dg-veil: rgb(var(--dg-base) / clamp(0, calc(1 - var(--dg-transmission) * .01), 1));
+  --dg-frost: blur(18px) saturate(110%);
+  --dg-duration: 180ms;
+  font-family: var(--dg-font);
+  color: var(--dg-ink);
+}
+:root[data-dg-theme="dark"] {
+  --dg-base: 12 29 44; --dg-plate: 23 43 61;
+  --dg-ink: #f3f8fe; --dg-muted: #cfdeeb; --dg-accent: #a0e4ee;
+  --dg-stroke: rgb(217 239 255 / .2); --dg-edge: rgb(225 243 255 / .1);
+  --dg-action: #a4e6ed; --dg-on-action: #123545;
+}
+:root[data-dg-material="solid"] {
+  --dg-paper: rgb(var(--dg-base)); --dg-veil: var(--dg-paper); --dg-pop: rgb(var(--dg-plate));
+  --dg-frost: none; --dg-shadow: inset 0 1px 0 var(--dg-edge);
+}
+/* Keep viewport roots transparent. In page mode a single continuous reading surface fills the frame. */
+:root[data-dg-page], :root[data-dg-page] body,
+:root[data-dg-page] :where(#app,#root,#__next,[data-dg-root]) {background:transparent !important}
+:root[data-dg-page="paper"] {background:var(--dg-paper) !important}
+:root[data-dg-page] body {font-family:var(--dg-font);color:var(--dg-ink)}
+:where(button,input,textarea,select,option) {font-family:inherit}
+:where(.dg-card,.dg-dialog,.dg-bar,.dg-chip) {
+  box-sizing:border-box;color:var(--dg-ink);background:var(--dg-paper);
+  border:1px solid var(--dg-stroke);box-shadow:var(--dg-shadow);border-radius:var(--dg-radius);
+}
+.dg-card {padding:var(--sp-5); min-width:0}
+.dg-clip {overflow:clip;border-radius:inherit;touch-action:pan-y}
+.dg-dialog {
+  background:var(--dg-pop);padding:var(--sp-5);backdrop-filter:var(--dg-frost);
+  box-shadow:0 16px 44px rgb(8 22 38 / .16), inset 0 1px 0 var(--dg-edge);
+}
+.dg-dialog::backdrop {background:rgb(9 23 39 / .16)}
+.dg-muted {color:var(--dg-muted)}
+.dg-chip,.dg-action {font:inherit;padding:var(--sp-2) var(--sp-4);border-radius:999px;cursor:pointer}
+.dg-action {background:var(--dg-action);color:var(--dg-on-action);border:1px solid transparent}
+:where(.dg-action,.dg-chip,.dg-press) {transition:transform var(--dg-duration) cubic-bezier(.2,.8,.2,1)}
+:where(.dg-action,.dg-chip,.dg-press):active {transform:scale(.976)}
+:where(.dg-card,.dg-dialog,.dg-bar,.dg-action,.dg-chip) :focus-visible,
+:where(.dg-action,.dg-chip):focus-visible {outline:2px solid var(--dg-accent);outline-offset:2px}
+:root[data-dg-reduce="true"] {--dg-duration:0ms;scroll-behavior:auto}
+:root[data-dg-reduce="true"] *, :root[data-dg-reduce="true"] *::before, :root[data-dg-reduce="true"] *::after {
+  transition-duration:0s !important;animation-duration:.01ms !important;animation-iteration-count:1 !important;scroll-behavior:auto !important
+}
+@media (prefers-reduced-motion:reduce){:root {--dg-duration:0ms}}
+@media (forced-colors:active){:root {--dg-ink:CanvasText;--dg-paper:Canvas;--dg-veil:Canvas;--dg-frost:none}}

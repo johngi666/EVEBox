@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EVE BOX</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="layout">
+  <aside class="dg-card side">
+    <div class="brand"><span class="brand-mark"></span><span>EVE BOX</span></div>
+    <nav class="nav" id="nav" aria-label="主导航">
+      <button class="nav-item active" data-page="sync">配置同步</button>
+      <button class="nav-item" data-page="backup">备份管理</button>
+      <button class="nav-item" data-page="scheme">配置方案管理</button>
+      <button class="nav-item" data-page="tools">其他工具</button>
+      <button class="nav-item" data-page="help">使用说明</button>
+      <button class="nav-item" data-page="logs">操作日志</button>
+      <button class="nav-item" data-page="update">更新</button>
+      <button class="nav-item" id="btnPrivacy">隐私模式：关</button>
+      <button class="nav-item" id="btnTheme">夜间模式</button>
+    </nav>
+    <div class="status">
+      <div class="status-title">服务器状态</div>
+      <div id="statusList"><div class="dg-muted">加载中…</div></div>
+    </div>
+  </aside>
+  <main class="main">
+    <section class="dg-card toolbar">
+      <div class="server-row">
+        <span class="label">服务器:</span>
+        <select id="serverSelect" aria-label="服务器"></select>
+        <button class="dg-chip" id="btnOpenFolder">打开当前配置文件夹</button>
+        <button class="dg-action" id="btnQuickCover">快捷覆盖</button>
+      </div>
+      <div class="folder-path dg-muted" id="folderPath">正在读取配置…</div>
+    </section>
+    <section class="dg-card headbar">
+      <div class="title">配置同步</div>
+      <div class="subtitle dg-muted">PoC 阶段：只读展示真实配置目录；写操作（备份 / 同步 / 覆盖）待迁移。</div>
+    </section>
+    <div class="tables">
+      <section class="dg-card table-card">
+        <div class="table-title">用户配置文件 <span id="userCount" class="dg-muted"></span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>用户</th><th>修改时间</th><th>操作</th></tr></thead>
+            <tbody id="userRows"></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="dg-card table-card">
+        <div class="table-title">角色配置文件 <span id="charCount" class="dg-muted"></span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>角色名</th><th>角色ID</th><th>修改时间</th><th>操作</th></tr></thead>
+            <tbody id="charRows"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<div id="toast" class="dg-dialog toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

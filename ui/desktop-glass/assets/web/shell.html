@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN" data-dg-material="clear-glass">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Desktop Glass</title>
+<link rel="stylesheet" href="./glass.css"><link rel="stylesheet" href="./shell.css">
+<script src="./shell.js" defer></script>
+</head>
+<body>
+<div id="scenery" hidden aria-hidden="true"><img id="photo" alt=""><img id="soft" alt=""></div>
+<div id="veil"></div>
+<header class="dg-bar">
+ <div class="drag"><span class="mark"></span><strong id="title"></strong></div>
+ <button id="pin" title="窗口置顶" aria-label="窗口置顶" aria-pressed="false"><svg><path d="M7 3h10l-2 3v5l3 3H6l3-3V6zM12 14v7"/></svg></button>
+ <button id="gear" title="外观" aria-label="外观" aria-expanded="false" aria-controls="panel"><svg><path d="M3 8h3m5 0h10M3 16h10m5 0h3"/><circle cx="8.5" cy="8" r="2.5"/><circle cx="15.5" cy="16" r="2.5"/></svg></button>
+ <button id="min" title="最小化" aria-label="最小化"><svg><path d="M5 12h14"/></svg></button>
+ <button id="max" title="最大化" aria-label="最大化"><svg><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
+ <button id="close" title="关闭" aria-label="关闭"><svg><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+</header>
+<iframe id="app" title="应用内容" allow="display-capture 'none'; microphone 'none'; camera 'none'"></iframe>
+<dialog id="panel" aria-labelledby="heading" class="dg-dialog">
+ <div class="line"><strong id="heading">外观</strong><button id="done">完成</button></div>
+ <div class="line"><label for="theme">主题</label><select id="theme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></div>
+ <label class="line">实底<input id="solid" type="checkbox"></label>
+ <label class="line" id="sceneRow" hidden>内置衬景<input id="scene" type="checkbox"></label>
+ <div class="line"><label for="transmission">透光</label><output for="transmission" id="tx"></output></div>
+ <input id="transmission" type="range" min="0" max="100" value="80">
+ <div class="line"><label for="blur">背景模糊</label><output for="blur" id="px"></output></div>
+ <input id="blur" type="range" min="0" max="48" value="8">
+ <div class="dg-muted" id="engine" aria-live="polite"></div>
+</dialog>
+</body></html>

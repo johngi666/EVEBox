@@ -1,0 +1,30 @@
+* {box-sizing:border-box}
+[hidden]{display:none !important}
+html,body {margin:0;height:100%;background:transparent;overflow:hidden;color:var(--dg-ink);font:14px var(--dg-font)}
+body {display:flex;flex-direction:column;isolation:isolate}
+#scenery,#veil,#scenery img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;pointer-events:none}
+#scenery {isolation:isolate;overflow:hidden}
+#soft {transform:scale(1.13)}
+#veil {background:var(--dg-veil);z-index:-1}
+header.dg-bar {display:flex;flex-shrink:0;align-items:center;gap:var(--sp-1);padding:var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4);border:none;border-radius:0;border-bottom:1px solid var(--dg-stroke);box-shadow:none;user-select:none}
+.drag {-webkit-app-region:drag;app-region:drag;display:flex;gap:var(--sp-3);align-items:center;min-width:0;flex:1;height:32px}
+.mark {width:14px;height:14px;flex-shrink:0;border-radius:50%;border:3px solid var(--dg-accent);box-shadow:inset 0 0 0 2px var(--dg-paper);background:var(--dg-muted)}
+strong {font-weight:580}
+#title {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button,select {background:transparent;color:var(--dg-ink);border:0;font:inherit;cursor:pointer;padding:var(--sp-2);border-radius:var(--dg-small);-webkit-app-region:no-drag}
+button {display:grid;place-items:center;min-height:32px;min-width:32px}
+button:hover,button[aria-pressed=true],button[aria-expanded=true],select {background:rgb(var(--dg-plate) / .75);box-shadow:0 0 0 1px var(--dg-stroke)}
+#close:hover{background:#a42234;color:#fff}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;view-transition-name:none}
+iframe {border:0;display:block;width:100%;background:transparent;flex:1;min-height:0}
+#panel {position:fixed;inset:54px var(--sp-3) auto auto;margin:0;width:min(308px,calc(100% - 24px));max-height:calc(100% - 68px);padding:var(--sp-4) var(--sp-5)}
+#panel::backdrop{background:transparent}
+.line {display:flex;align-items:center;justify-content:space-between;min-height:36px;margin-bottom:var(--sp-1)}
+#done {color:var(--dg-accent);font-weight:580}
+option {background:rgb(var(--dg-plate));color:var(--dg-ink)}
+input {accent-color:var(--dg-action);cursor:pointer}
+input[type=range]{width:100%;margin:0 0 var(--sp-2);height:24px}
+input[type=checkbox]{width:18px;height:18px}
+#engine {font-size:12px;margin-top:var(--sp-1)}
+.resize {position:fixed;z-index:5;-webkit-app-region:no-drag;touch-action:none}
+html[data-max=true] .resize {display:none}
