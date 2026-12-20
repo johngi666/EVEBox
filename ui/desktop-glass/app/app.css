@@ -52,7 +52,7 @@ td { padding: 5px 6px; border-bottom: 1px solid var(--dg-stroke); vertical-align
    宿主状态 card(0~100) → shell.js / page.js 写入 inline --dg-alpha（0=全透明，100=不透明）。
    这里只保留一个兜底值，防止页面同步前闪出 glass.css 默认的 .8 实底。 */
 :root {
-  --dg-alpha: .35;
+  --dg-alpha: 0;
 }
 /* 卡片内部再叠一层极淡的对应色，使面板与纯桌面背景有轻微色差 */
 :where(.dg-card) {

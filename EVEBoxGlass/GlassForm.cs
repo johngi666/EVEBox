@@ -47,8 +47,8 @@ namespace EVEBoxGlass
 
         bool closed, ready, solid, forced, reduced, night, maximized;
         float dpi = 1;
-        int amount = 8, transmission = 80, card = 35;
-        string engine = "solid", theme = "system";
+        int amount = 10, transmission = 80, card = 0;
+        string engine = "solid", theme = "dark";
 
         bool Opaque => forced || solid || engine == "solid";
 
@@ -100,7 +100,7 @@ namespace EVEBoxGlass
                 }
             }
             catch { }
-            return "system";
+            return "dark";
         }
 
         static string CardFile => Path.Combine(
@@ -114,7 +114,7 @@ namespace EVEBoxGlass
                     return Math.Max(0, Math.Min(100, v));
             }
             catch { }
-            return 35;
+            return 0;
         }
 
         void SaveCard()

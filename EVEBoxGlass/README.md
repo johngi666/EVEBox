@@ -49,7 +49,7 @@ dotnet publish EVEBoxGlass/EVEBoxGlass.csproj -c Release -r win-x64 -o <输出�
 - 使用说明（HelpText）、操作日志（LogService，新宿主内存日志）、更新（版本信息 + 线上检查 + 打开发布页）
 - 三服在线人数（HttpClient）
 - 隐私模式开关（界面遮蔽 + 写入配置）、深浅色切换（偏好持久化到 %LOCALAPPDATA%\EVEBoxGlass\theme.txt）、舰船标签开关、打开配置目录
-- 全局毛玻璃：外观面板新增「卡片不透明度」滑块（0~100%，默认 35%）→ 宿主状态 `card` → shell.js/page.js 写 inline `--dg-alpha`，
+- 全局毛玻璃：外观面板新增「卡片不透明度」滑块（0~100%，默认 0%）→ 宿主状态 `card` → shell.js/page.js 写 inline `--dg-alpha`，
   卡片/侧栏/标题栏/工具栏统一跟随；偏好持久化到 %LOCALAPPDATA%\EVEBoxGlass\card.txt；「透光」仍控制背景层；
   滚动条、输入框同步半透明；弹窗保持高不透明度
 - 启动时释放内置模板到 文档\EVE\templates（与旧版一致）
