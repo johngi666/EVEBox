@@ -69,7 +69,7 @@
   }
 
   // ==================== 配置同步 ====================
-  function actionCell(fileName) {
+  function actionCell(fileName, kind, item) {
     var cell = el('td', 'actions');
     var b1 = el('button', 'row-btn', '备份');
     var b2 = el('button', 'row-btn', '同步');
@@ -80,7 +80,7 @@
         if (currentPage === 'backup') loadBackupList();
       }).catch(function (e) { toast('备份失败：' + e.message); }).then(function () { b1.disabled = false; });
     });
-    b2.addEventListener('click', function () { toast('PoC 阶段：「同步」对话框待迁移'); });
+    b2.addEventListener('click', function () { openSyncDialog(kind, item); });
     cell.appendChild(b1);
     cell.appendChild(b2);
     return cell;
@@ -98,10 +98,18 @@
       scan.users.forEach(function (u) {
         var tr = el('tr');
         var remark = (u.remark || '').trim();
-        var label = remark ? (maskText(remark) + ' (' + maskId(u.id) + ')') : maskId(u.id);
-        tr.appendChild(el('td', '', label));
+        var labelTd = el('td');
+        if (state.privacy) {
+          labelTd.appendChild(el('span', '', remark ? (maskText(remark) + ' (' + maskId(u.id) + ')') : maskId(u.id)));
+        } else {
+          var labelSpan = el('span', 'remark-text', remark ? (remark + ' (' + u.id + ')') : u.id);
+          labelSpan.title = '点击编辑用户备注';
+          labelSpan.addEventListener('click', function () { editUserRemark(labelTd, u); });
+          labelTd.appendChild(labelSpan);
+        }
+        tr.appendChild(labelTd);
         tr.appendChild(el('td', 'time', u.time));
-        tr.appendChild(actionCell(u.fileName));
+        tr.appendChild(actionCell(u.fileName, 'user', u));
         ub.appendChild(tr);
       });
     }
@@ -115,7 +123,7 @@
         tr.appendChild(el('td', '', maskText(c.name)));
         tr.appendChild(el('td', '', maskId(c.id)));
         tr.appendChild(el('td', 'time', c.time));
-        tr.appendChild(actionCell(c.fileName));
+        tr.appendChild(actionCell(c.fileName, 'char', c));
         cb.appendChild(tr);
       });
     }
@@ -316,16 +324,32 @@
       sel.appendChild(opt);
     });
     if (state.server) sel.value = state.server;
-    sel.addEventListener('change', function () {
-      toast('PoC 阶段仅展示：切换服务器（' + sel.value + '）待迁移');
-    });
+    sel.addEventListener('change', function () { switchServerTo(sel.value); });
   }
   function init() {
     $('btnOpenFolder').addEventListener('click', function () {
       eb('openFolder').catch(function (e) { toast('打开失败：' + e.message); });
     });
+    $('btnSelectFolder').addEventListener('click', function () {
+      eb('pickFolder', { title: '选择 EVE 配置文件夹（settings_Default）' }, 600000).then(function (p) {
+        if (!p || !p.path) return;
+        return eb('setConfigFolder', { path: p.path, server: $('serverSelect').value }).then(function (r) {
+          state.folder = r.folder;
+          toast('已切换配置文件夹');
+          refreshSync();
+        });
+      }).catch(function (e) { toast('选择失败：' + e.message); });
+    });
     $('btnQuickCover').addEventListener('click', function () {
-      toast('PoC 阶段只读，未接入写操作（快捷覆盖待迁移）');
+      confirmDialog('确认覆盖', '确定要执行快捷覆盖吗？\n\n将用当前最新的配置文件覆盖所有其他配置文件。\n建议先点击「备份当前配置」进行备份。', '覆盖').then(function (ok) {
+        if (!ok) return;
+        toast('正在覆盖…');
+        callGuarded('syncAll', {}, '快捷覆盖会覆盖其他配置文件。').then(function (r) {
+          if (!r) return;
+          toast(r.message || '完整覆盖完成！');
+          refreshSync();
+        }).catch(function (e) { toast('覆盖失败：' + e.message); });
+      });
     });
     $('btnPrivacy').addEventListener('click', function () {
       state.privacy = !state.privacy;
@@ -842,6 +866,133 @@
     $('btnGithub').addEventListener('click', function () { openUrl('https://github.com/johngi666/EVEBox'); });
     $('btnGitee').addEventListener('click', function () { openUrl('https://gitee.com/minisangel/EVEBox'); });
     loadShipTag();
+  }
+
+  // ==================== 配置同步写入 ====================
+  function refreshSync() {
+    return eb('state').then(function (s) {
+      state = Object.assign(state, s || {});
+      $('folderPath').textContent = state.configFound
+        ? ('配置目录：' + (state.folder || '（未配置）'))
+        : '未找到 evesync_config.json（请把程序放到 EVE BOX 目录，或设置环境变量 EVEBOX_CONFIG_DIR）';
+      var sel = $('serverSelect');
+      if (state.server) sel.value = state.server;
+      return eb('scan');
+    }).then(function (sc) {
+      scan = sc || { users: [], chars: [] };
+      renderTables();
+    }).catch(function (e) { toast('刷新失败：' + e.message); });
+  }
+  function switchServerTo(server) {
+    var sel = $('serverSelect');
+    toast('正在切换服务器…');
+    eb('switchServer', { server: server }, 60000).then(function (r) {
+      if (r.found) {
+        state.server = server;
+        state.folder = r.folder;
+        toast('已切换到 ' + server);
+        refreshSync();
+        return;
+      }
+      confirmDialog('未找到配置文件夹', '没有自动找到「' + server + '」的配置文件夹。\n\n是否手动选择 settings_Default 文件夹？', '手动选择').then(function (ok) {
+        if (!ok) { sel.value = state.server || ''; return; }
+        eb('pickFolder', { title: '选择 ' + server + ' 的 settings_Default 文件夹' }, 600000).then(function (p) {
+          if (!p || !p.path) { sel.value = state.server || ''; return; }
+          return eb('switchServer', { server: server, path: p.path }, 60000).then(function (r2) {
+            if (r2.found) {
+              state.server = server;
+              state.folder = r2.folder;
+              toast('已切换到 ' + server);
+              refreshSync();
+            } else sel.value = state.server || '';
+          });
+        }).catch(function (e) { toast('切换失败：' + e.message); sel.value = state.server || ''; });
+      });
+    }).catch(function (e) { toast('切换失败：' + e.message); sel.value = state.server || ''; });
+  }
+  function editUserRemark(td, u) {
+    td.innerHTML = '';
+    var input = document.createElement('input');
+    input.className = 'remark-input';
+    input.value = u.remark || '';
+    input.maxLength = 80;
+    input.placeholder = '用户备注（留空删除）';
+    td.appendChild(input);
+    input.focus(); input.select();
+    var done = false;
+    function finish(save) {
+      if (done) return; done = true;
+      var val = save ? input.value.trim() : (u.remark || '');
+      if (save && val !== (u.remark || '')) {
+        eb('saveUserRemark', { id: u.id, remark: val }).then(function (res) {
+          u.remark = res.remark || val;
+          renderTables();
+          toast('备注已保存');
+        }).catch(function (e) { toast('保存备注失败：' + e.message); renderTables(); });
+      } else renderTables();
+    }
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+      else if (e.key === 'Escape') { finish(false); }
+    });
+    input.addEventListener('blur', function () { finish(true); });
+  }
+  function openSyncDialog(kind, item) {
+    var isUser = kind === 'user';
+    var list = isUser ? scan.users : scan.chars;
+    var targets = list.filter(function (x) { return x.fileName !== item.fileName; });
+    if (!targets.length) { toast(isUser ? '没有其他用户文件可以同步' : '没有其他角色文件可以同步'); return; }
+    var sourceLabel = isUser
+      ? (state.privacy
+          ? (item.remark ? (maskText(item.remark) + ' (' + maskId(item.id) + ')') : maskId(item.id))
+          : (item.remark ? (item.remark + ' (' + item.id + ')') : item.id))
+      : maskText(item.name);
+    var mask = el('div', 'modal-mask');
+    var dlg = el('div', 'dg-dialog modal sync-dialog');
+    dlg.appendChild(el('div', 'modal-title', isUser ? '同步用户文件' : '同步角色文件'));
+    dlg.appendChild(el('div', 'modal-text', '源文件：' + sourceLabel + '\n选择要覆盖的目标（可多选）：'));
+    var checkRow = el('div', 'server-row');
+    var btnAll = el('button', 'dg-chip', '全选');
+    var btnNone = el('button', 'dg-chip', '全不选');
+    checkRow.appendChild(btnAll); checkRow.appendChild(btnNone);
+    dlg.appendChild(checkRow);
+    var listBox = el('div', 'chat-char-checks');
+    dlg.appendChild(listBox);
+    var boxes = [];
+    targets.forEach(function (t) {
+      var lab = el('label', 'chat-char-check');
+      var cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.value = t.fileName; cb.checked = false;
+      lab.appendChild(cb);
+      var label = isUser
+        ? (t.remark
+            ? ((state.privacy ? maskText(t.remark) : t.remark) + ' (' + maskId(t.id) + ')')
+            : ('用户 ' + maskId(t.id)))
+        : maskText(t.name);
+      lab.appendChild(el('span', '', label));
+      listBox.appendChild(lab);
+      boxes.push(cb);
+    });
+    btnAll.addEventListener('click', function () { boxes.forEach(function (b) { b.checked = true; }); });
+    btnNone.addEventListener('click', function () { boxes.forEach(function (b) { b.checked = false; }); });
+    var row = el('div', 'modal-actions');
+    var cancel = el('button', 'dg-chip', '取消');
+    var ok = el('button', 'dg-action', '同步');
+    cancel.addEventListener('click', function () { mask.remove(); });
+    ok.addEventListener('click', function () {
+      var chosen = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
+      if (!chosen.length) { toast('请至少选择一个目标文件'); return; }
+      mask.remove();
+      toast('正在同步…');
+      callGuarded('syncSingle', { fileName: item.fileName, targetFiles: chosen }, '同步会覆盖选中的配置文件。').then(function (r) {
+        if (!r) return;
+        toast(r.message || ('同步完成，共同步 ' + (r.count || 0) + ' 个文件'));
+        refreshSync();
+      }).catch(function (e) { toast('同步失败：' + e.message); });
+    });
+    row.appendChild(cancel); row.appendChild(ok);
+    dlg.appendChild(row); mask.appendChild(dlg);
+    document.body.appendChild(mask);
   }
 
   init();

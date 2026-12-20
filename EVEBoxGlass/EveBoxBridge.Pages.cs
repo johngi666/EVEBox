@@ -9,8 +9,10 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using EVEBox.App;
 using EVEBox.Common.Config;
+using EVEBox.Common.FolderLocator;
 using EVEBox.Common.Shared;
 using EVEBox.Features.ConfigScheme;
+using EVEBox.Features.ConfigSync;
 using EVEBox.Features.Logging;
 using EVEBox.Features.ShipTags;
 using EVEBox.OtherTools;
@@ -40,6 +42,11 @@ namespace EVEBoxGlass
                 case "pickFolder": PickFolder(id, Str(data, "title")); return true;
                 case "pickFile": PickFile(id, Str(data, "title"), Str(data, "filter")); return true;
                 case "openUrl": OpenUrl(id, data); return true;
+                case "saveUserRemark": SaveUserRemark(id, data); return true;
+                case "switchServer": SwitchServer(id, data); return true;
+                case "setConfigFolder": SetConfigFolder(id, data); return true;
+                case "syncSingle": _ = Task.Run(() => SyncSingle(id, data)); return true;
+                case "syncAll": _ = Task.Run(() => SyncAll(id, data)); return true;
                 case "chatLogScan": _ = Task.Run(() => ChatLogScan(id)); return true;
                 case "chatLogExtract": _ = Task.Run(() => ChatLogExtract(id, data)); return true;
                 case "chatLogCleanup": _ = Task.Run(() => ChatLogCleanup(id, data)); return true;
@@ -567,6 +574,126 @@ namespace EVEBoxGlass
                 Reply(id, new { });
             }
             catch (Exception ex) { Error(id, ex.Message); }
+        }
+
+        // ---------------- 配置同步写入 ----------------
+
+        void SaveUserRemark(int id, JsonElement data)
+        {
+            try
+            {
+                string uid = Str(data, "id");
+                string remark = Str(data, "remark");
+                if (string.IsNullOrEmpty(uid)) { Error(id, "缺少用户ID"); return; }
+                configManager.SaveUserRemark(uid, remark);
+                configManager.FlushSave();
+                string trimmed = remark.Trim();
+                logService.Log("用户备注", string.IsNullOrEmpty(trimmed) ? "删除" : "更新", uid + " → " + trimmed);
+                Reply(id, new { remark = trimmed });
+            }
+            catch (Exception ex) { Error(id, ex.Message); }
+        }
+
+        void SwitchServer(int id, JsonElement data)
+        {
+            try
+            {
+                string server = Str(data, "server");
+                if (!ServerInfo.All.Any(s => s.DisplayName == server)) { Error(id, "未知服务器"); return; }
+                configManager.SaveLastServer(server);
+                configManager.FlushSave();
+                fileListService.UpdateServer(server);
+
+                var finder = new ConfigFolderFinder(ServerInfo.ToKeywordMap(), null, null);
+                string path = Str(data, "path");
+                string found = null;
+                if (!string.IsNullOrEmpty(path) && Directory.Exists(path))
+                {
+                    if (!finder.IsValidFolder(path)) { Error(id, "选择的文件夹不是有效的EVE配置文件夹"); return; }
+                    found = path;
+                }
+                else
+                {
+                    found = finder.QuickFind(server);
+                }
+                if (string.IsNullOrEmpty(found)) { Reply(id, new { found = false, server }); return; }
+                configManager.SaveCachedPath(found);
+                configManager.FlushSave();
+                logService.Log("切换服务器", "成功找到配置", found);
+                Reply(id, new { found = true, server, folder = found });
+            }
+            catch (Exception ex) { Error(id, "切换失败：" + ex.Message); }
+        }
+
+        void SetConfigFolder(int id, JsonElement data)
+        {
+            try
+            {
+                string path = Str(data, "path");
+                if (string.IsNullOrEmpty(path) || !Directory.Exists(path)) { Error(id, "文件夹不存在"); return; }
+                var finder = new ConfigFolderFinder(ServerInfo.ToKeywordMap(), null, null);
+                if (!finder.IsValidFolder(path)) { Error(id, "选择的文件夹不是有效的EVE配置文件夹"); return; }
+                string server = Str(data, "server");
+                if (!string.IsNullOrEmpty(server) && ServerInfo.All.Any(s => s.DisplayName == server))
+                {
+                    configManager.SaveLastServer(server);
+                    fileListService.UpdateServer(server);
+                }
+                configManager.SaveCachedPath(path);
+                configManager.FlushSave();
+                logService.Log("手动选择文件夹", "成功", path);
+                Reply(id, new { folder = path });
+            }
+            catch (Exception ex) { Error(id, ex.Message); }
+        }
+
+        void SyncSingle(int id, JsonElement data)
+        {
+            try
+            {
+                bool force = Bool(data, "force");
+                string fileName = Str(data, "fileName");
+                var targetNames = new List<string>();
+                if (data.ValueKind == JsonValueKind.Object && data.TryGetProperty("targetFiles", out var tEl) && tEl.ValueKind == JsonValueKind.Array)
+                    foreach (var x in tEl.EnumerateArray()) if (x.ValueKind == JsonValueKind.String) targetNames.Add(x.GetString());
+                string folder = configManager.Config.CachedPath ?? "";
+                if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder)) { Error(id, "请先选择有效的EVE配置文件夹"); return; }
+                if (string.IsNullOrEmpty(fileName) || fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || targetNames.Count == 0)
+                { Error(id, "同步参数无效"); return; }
+                string source = Path.Combine(folder, fileName);
+                if (!File.Exists(source)) { Error(id, "源文件不存在：" + fileName); return; }
+                var targetPaths = new List<string>();
+                foreach (var t in targetNames)
+                {
+                    if (string.IsNullOrEmpty(t) || t.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || t == fileName) continue;
+                    string p = Path.Combine(folder, t);
+                    if (File.Exists(p)) targetPaths.Add(p);
+                }
+                if (targetPaths.Count == 0) { Error(id, "没有可同步的目标文件"); return; }
+                if (!PrepareClientWrite(id, force)) return;
+                var sync = new SyncService(fileSyncManager, null, (op, status, details) => logService.Log(op, status, details));
+                int count = sync.CopyFileToTargets(source, targetPaths, fileName.StartsWith("core_user_") ? "同步用户文件" : "同步角色文件");
+                logService.Log("单文件同步", "完成", fileName + " → " + count + " 个目标");
+                Reply(id, new { count, total = targetPaths.Count, message = "同步完成，共同步 " + count + " 个文件" });
+            }
+            catch (Exception ex) { Error(id, "同步失败：" + ex.Message); }
+        }
+
+        void SyncAll(int id, JsonElement data)
+        {
+            try
+            {
+                bool force = Bool(data, "force");
+                string folder = configManager.Config.CachedPath ?? "";
+                if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder)) { Error(id, "请先选择有效的EVE配置文件夹"); return; }
+                var inventory = new SyncCore().Inventory(folder);
+                if (!inventory.CanSync) { Error(id, inventory.Message); return; }
+                if (!PrepareClientWrite(id, force)) return;
+                fileSyncManager.FullSync(folder, folder, msg => logService.Log("快捷覆盖", msg, ""));
+                logService.Log("快捷覆盖", "完成", folder);
+                Reply(id, new { message = "完整覆盖完成！" });
+            }
+            catch (Exception ex) { Error(id, "覆盖失败：" + ex.Message); }
         }
 
         // ---------------- 查看聊天记录 ----------------

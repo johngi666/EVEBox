@@ -35,7 +35,9 @@ dotnet publish EVEBoxGlass/EVEBoxGlass.csproj -c Release -r win-x64 -o <输出�
 
 ## 当前能力
 
-- 配置同步页：真实配置列表（用户/角色、备注、修改时间）、单文件「备份」（复用 BackupCore.BackupSingleFile，带时间戳）
+- 配置同步页：真实配置列表（用户/角色、备注、修改时间）、单文件「备份」（复用 BackupCore.BackupSingleFile，带时间戳）、
+  单文件「同步」弹窗（多选目标，复用 SyncService.CopyFileToTargets）、快捷覆盖（SyncCore.Inventory 校验 + FileSyncManager.FullSync）、
+  切换服务器（快速查找/手动选 settings_Default）、选择配置文件夹、点击用户单元格编辑用户备注
 - 备份管理页：备份列表（名称/备注/时间）、备份当前配置、还原（整目录还原前检测客户端，可一键关闭）、删除（回收站）、删除全部、显示位置、备注编辑（行内）
 - 配置方案管理页：方案列表（名称/文件夹/最近使用）、切换、更新、备份、还原、移除、添加、新建、打开
 - 其他工具：
@@ -60,6 +62,11 @@ dotnet publish EVEBoxGlass/EVEBoxGlass.csproj -c Release -r win-x64 -o <输出�
 | `restoreBackup` `{name, force?}` | 还原；整目录备份遇客户端运行时返回 `needCloseClient`，force 后先关客户端 |
 | `deleteBackup` `{name}` / `deleteAllBackups` | 删除（回收站）并清理备注 |
 | `saveBackupRemark` `{name, remark}` | 保存备份备注（空=删除） |
+| `saveUserRemark` `{id, remark}` | 保存用户备注（空=删除） |
+| `switchServer` `{server, path?}` | 切换服务器并查找/校验配置文件夹 |
+| `setConfigFolder` `{path, server?}` | 手动设置配置文件夹 |
+| `syncSingle` `{fileName, targetFiles, force?}` | 单文件同步到选中的目标文件 |
+| `syncAll` `{force?}` | 快捷覆盖（完整覆盖） |
 | `showBackup` `{name}` | 在资源管理器中显示 |
 | `help` / `logs` / `clearLogs` / `appInfo` / `checkUpdate` | 使用说明、操作日志、版本信息与更新检查 |
 | `openUrl` `{url}` | 用默认浏览器打开 http/https 链接 |
