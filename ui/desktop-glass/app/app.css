@@ -46,6 +46,32 @@ td { padding: 5px 6px; border-bottom: 1px solid var(--dg-stroke); vertical-align
 .empty { color: var(--dg-muted); padding: 10px 4px; }
 .other-page { display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .other-page[hidden] { display: none !important; }
+/* ===== 全局毛玻璃：卡片/面板透出桌面，仅保留很淡的底色做层级区分 =====
+   glass.css 的默认 alpha 下限是 .8，看起来接近实底；这里覆盖 alpha 计算（仍受透光滑杆 --dg-transmission 控制）。
+   日间：透光 80 时约 48% 白；夜间：透光 80 时约 54% 深蓝。 */
+:root {
+  --dg-alpha: clamp(0.38, calc(0.78 - var(--dg-transmission) * .0038), 0.78);
+}
+:root[data-dg-theme="dark"] {
+  --dg-alpha: clamp(0.46, calc(0.84 - var(--dg-transmission) * .0038), 0.84);
+}
+/* 卡片内部再叠一层极淡的对应色，使面板与纯桌面背景有轻微色差 */
+:where(.dg-card) {
+  backdrop-filter: var(--dg-frost);
+}
+/* 输入控件与悬浮层同样半透明，保持与卡片一致 */
+select, .remark-input, .remark-input:focus, .date-input, .modal-input {
+  background: rgb(var(--dg-plate) / .42);
+}
+.nav-item:hover, .tool-item:hover, .row-btn:hover, .suggest-item:hover {
+  background: rgb(var(--dg-plate) / .34);
+}
+/* 半透明滚动条 */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgb(128 136 148 / .38); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: rgb(128 136 148 / .6); background-clip: padding-box; }
+::-webkit-scrollbar-corner { background: transparent; }
 .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); padding: 10px 16px; font-size: 12.5px; z-index: 30; max-width: 80vw; }
 .modal-mask { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgb(0 0 0 / .38); z-index: 20; padding: 20px; }
 .modal { max-width: 460px; min-width: 320px; }
@@ -91,3 +117,5 @@ td { padding: 5px 6px; border-bottom: 1px solid var(--dg-stroke); vertical-align
 .chat-file-line:last-child { border-bottom: 0; }
 .chat-char-checks { display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow: auto; margin-bottom: 12px; }
 .chat-char-check { display: flex; gap: 8px; align-items: center; font-size: 12.5px; }
+
+.dg-dialog { background: var(--dg-pop); backdrop-filter: var(--dg-frost); }

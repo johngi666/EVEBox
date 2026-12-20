@@ -73,6 +73,7 @@ namespace EVEBoxGlass
         public GlassForm(ConfigManager configManager, FileListService fileListService, HttpClient http)
         {
             Text = "EVE BOX";
+            theme = LoadTheme();
             AutoScaleMode = AutoScaleMode.None;
             StartPosition = FormStartPosition.Manual;
             FormBorderStyle = FormBorderStyle.Sizable;
@@ -82,6 +83,34 @@ namespace EVEBoxGlass
             ScaleTo(GetDpiForSystem() / 96f, area);
             int w = Math.Min((int)(1180 * dpi), area.Width), h = Math.Min((int)(760 * dpi), area.Height);
             Bounds = new Rectangle(area.Left + (area.Width - w) / 2, area.Top + (area.Height - h) / 2, w, h);
+        }
+
+        static string ThemeFile => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EVEBoxGlass", "theme.txt");
+
+        static string LoadTheme()
+        {
+            try
+            {
+                if (File.Exists(ThemeFile))
+                {
+                    string t = File.ReadAllText(ThemeFile).Trim();
+                    if (t == "light" || t == "dark" || t == "system") return t;
+                }
+            }
+            catch { }
+            return "system";
+        }
+
+        void SaveTheme()
+        {
+            try
+            {
+                string dir = Path.GetDirectoryName(ThemeFile);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                File.WriteAllText(ThemeFile, theme);
+            }
+            catch { }
         }
 
         static bool Preference(string key, bool fallback)
@@ -241,7 +270,7 @@ namespace EVEBoxGlass
                 case "pin": if (arg == "1" || arg == "0") { TopMost = arg == "1"; Notify(); } return;
                 case "theme":
                     if (arg != "light" && arg != "dark" && arg != "system") return;
-                    theme = arg; ReadSettings(); Notify(); return;
+                    theme = arg; SaveTheme(); ReadSettings(); Notify(); return;
                 case "solid": if (arg == "1" || arg == "0") { solid = arg == "1"; Apply(); } return;
                 case "scene": return;
                 case "transmission": if (int.TryParse(arg, out n) && n >= 0 && n <= 100) { transmission = n; Notify(); } return;
