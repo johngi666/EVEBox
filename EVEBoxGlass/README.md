@@ -83,3 +83,43 @@ dotnet publish EVEBoxGlass/EVEBoxGlass.csproj -c Release -r win-x64 -o <输出�
 ## 可选调试日志
 
 设置环境变量 `EVEBOX_GLASS_LOG=<文件路径>`，宿主会记录引擎（composition/acrylic/solid）与启动异常。
+
+## 杀毒软件误报与代码签名
+
+本程序是**未签名的 .NET 单文件自解压 exe**（约 190 MB），且功能是修改 EVE 本地配置文件，容易被
+Windows SmartScreen、腾讯电脑管家、360、火绒等以「未知发布者 / 疑似病毒」启发式拦截。
+这通常是「未签名 + 自解压单文件 + 新文件无下载信誉」导致的误报，不是程序被感染。
+
+### 用户侧处理
+
+1. 先核对 SHA256（与发布页的 `SHA256SUMS.txt` 对比）：
+   `certutil -hashfile "EVE BOX Glass.exe" SHA256`
+2. Windows SmartScreen：点「更多信息」→「仍要运行」。
+3. 腾讯电脑管家 / 360 / 火绒：把文件或文件夹加入信任区/白名单，或从隔离区恢复。
+4. 只从 Gitee / GitHub Releases 官方发布页下载，不要运行来源不明的转发版本。
+
+### 误报申诉（免费，需提交样本）
+
+- Microsoft Defender：通过 WDSI 文件提交入口提交，类型选「误报」/开发者提交，附 SHA256 与说明。
+- 腾讯电脑管家、360、火绒：各自官网都有「误报反馈 / 申诉」入口，提交被报的 exe 与 SHA256。
+- 先用 VirusTotal 看一下具体是哪些引擎报、报什么名字，再按引擎逐一申诉。
+- 说明模板：开源 EVE 配置管理工具，仅读写本地配置文件、调用 ESI 状态接口，不含恶意行为；
+  附下载页链接与文件 SHA256。
+- 每发一个新版本哈希都会变，建议每个版本发布后提交一次误报，或直接做代码签名。
+
+### 根治：代码签名
+
+- **自签名证书对 SmartScreen / 杀软无效**，必须由受信任 CA 签发。
+- 免费（开源项目）：SignPath Foundation 提供开源项目免费代码签名（GitHub CI 集成，需 OSI 许可）。
+- 低价：Certum Open Source Code Signing（约 €70/年，个人可申请）；Azure Trusted Signing（约 $9.99/月，个人可用地区有限）。
+- 传统证书：OV 代码签名证书（需验证身份/组织，SmartScreen 信誉随下载量累积）；EV 证书（立即获得 SmartScreen 信任，价格更高）。
+- 签名命令示例（用时间戳，避免证书过期后签名失效）：
+  `signtool sign /fd sha256 /tr http://timestamp.digicert.com /td sha256 /f cert.pfx <exe>`
+- 每次发布都对最终 exe 重新签名，再把 exe 与 `SHA256SUMS.txt` 一起上传 Release。
+
+### 降低启发式命中的做法
+
+- exe 的版本信息（产品名/公司/版本/版权）已补齐，不再显示 1.0.0.0 与空版权。
+- 不在发布包里做加壳、混淆、UPX 压缩。
+- 如果误报仍多，可考虑改成**非单文件发布**（文件夹分发 / framework-dependent），
+  自解压单文件是国产杀软启发式命中率较高的形态；代价是分发不再是单个 exe。

@@ -7,6 +7,15 @@
 		<Nullable>disable</Nullable>
 		<ApplicationIcon>icon.ico</ApplicationIcon>
 		<AssemblyTitle>EVE BOX</AssemblyTitle>
+		<Product>EVE BOX</Product>
+		<Description>EVE BOX 配置同步工具</Description>
+		<Company>醉晚月</Company>
+		<Copyright>Copyright © 2026 醉晚月</Copyright>
+		<Version>6.20.0</Version>
+		<FileVersion>6.20.0.0</FileVersion>
+		<AssemblyVersion>6.20.0.0</AssemblyVersion>
+		<InformationalVersion>6.20</InformationalVersion>
+		<IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 		<AssemblyName>EVE BOX</AssemblyName>
 		<RootNamespace>EVEBox</RootNamespace>
 
