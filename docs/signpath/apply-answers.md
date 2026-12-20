@@ -25,10 +25,10 @@ reads public game data.
 
 ## What should be signed
 
-- Artifact: `EVE BOX Glass.exe` (the new glass-style UI, Windows x64, single-file .NET 8 build;
-  project `EVEBoxGlass/EVEBoxGlass.csproj`)
+- Artifact: `EVE BOX.exe` (the new glass-style UI; the project assembly is `EVEBoxGlass/EVEBoxGlass.csproj`,
+  but the released file keeps the historical program name `EVE BOX.exe`; Windows x64, single-file .NET 8 build)
 - Build: GitHub Actions workflow `.github/workflows/sign-glass.yml` on windows-latest:
-  `dotnet publish EVEBoxGlass/EVEBoxGlass.csproj -c Release -r win-x64`
+  `dotnet publish EVEBoxGlass/EVEBoxGlass.csproj -c Release -r win-x64` (then the exe is named `EVE BOX.exe`)
 - The build is deterministic from the public repository (SDK version pinned in global.json).
 
 ## Why we need signing

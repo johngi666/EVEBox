@@ -211,6 +211,6 @@ MIT License — see [LICENSE](LICENSE).
 Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
 - Team roles: this is a single-maintainer project. Authors / committers / reviewers / approvers: [@johngi666](https://github.com/johngi666).
-- Signed artifact: `EVE BOX Glass.exe` (Windows x64, single-file .NET 8 build), produced by the GitHub Actions workflow `.github/workflows/sign-glass.yml` in this repository.
+- Signed artifact: `EVE BOX.exe` (Windows x64, single-file .NET 8 build; project `EVEBoxGlass`, released under the historical program name without any "Glass" suffix), produced by the GitHub Actions workflow `.github/workflows/sign-glass.yml` in this repository.
 - Privacy: EVE BOX does not collect or transmit personal information or telemetry. Network requests are made only to public third-party services to provide documented features: EVE ESI status endpoints (player counts), c3q.cc galaxy data (system distance tool), and GitHub / Gitee release metadata (update checks). These requests contain no personal information beyond the connection IP address and a generic User-Agent, and no data is sent to other networked systems.
 - Each signing request is reviewed and approved manually by the project maintainer.

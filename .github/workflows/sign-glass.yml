@@ -45,12 +45,14 @@ jobs:
         run: |
           dotnet publish EVEBoxGlass/EVEBoxGlass.csproj -c Release -r win-x64 -o out/glass --nologo
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # 发布文件名沿用旧版命名：EVE BOX.exe（不带 Glass 后缀）
+          Move-Item -LiteralPath 'out/glass/EVE BOX Glass.exe' -Destination 'out/glass/EVE BOX.exe' -Force
 
       - name: 读取版本信息（用于 SignPath 元数据限制）
         id: meta
         shell: pwsh
         run: |
-          $exe = Join-Path $PWD 'out/glass/EVE BOX Glass.exe'
+          $exe = Join-Path $PWD 'out/glass/EVE BOX.exe'
           $vi = (Get-Item -LiteralPath $exe).VersionInfo
           "version=$($vi.ProductVersion)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "fileVersion=$($vi.FileVersion)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
@@ -60,7 +62,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: EVE-BOX-Glass-unsigned
-          path: out/glass/EVE BOX Glass.exe
+          path: out/glass/EVE BOX.exe
           if-no-files-found: error
 
       - name: 提交 SignPath 签名请求（需在 SignPath 页面手动批准）

@@ -6,7 +6,7 @@ SignPath Foundation 给开源项目免费做代码签名（证书签发给 SignP
 | 文件 | 作用 |
 |---|---|
 | `README.md` / `README.en.md` 的 **Code signing policy** 段 | SignPath 条款要求的项目主页声明（含指定英文句子、团队角色、隐私说明） |
-| `.github/workflows/sign-glass.yml` | 构建 → 上传未签名产物 → 提交 SignPath → 校验签名 → 上传已签名产物（可选建 Release） |
+| `.github/workflows/sign-glass.yml` | 构建（产物重命名为 `EVE BOX.exe`）→ 上传未签名产物 → 提交 SignPath → 校验签名 → 上传已签名产物（可选建 Release） |
 | `docs/signpath/artifact-configuration.xml` | 粘贴到 SignPath 后台的 Artifact Configuration（含元数据限制） |
 | `docs/signpath/apply-answers.md` | 申请表的英文答案，直接复制 |
 

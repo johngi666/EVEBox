@@ -231,6 +231,6 @@ MIT License，详见 [LICENSE](LICENSE)。
 Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
 - 团队角色：本项目为单维护者项目。Authors / committers / reviewers / approvers：[@johngi666](https://github.com/johngi666)。
-- 签名对象：由本仓库 GitHub Actions 工作流 `.github/workflows/sign-glass.yml` 构建的 `EVE BOX Glass.exe`（Windows x64，单文件 .NET 8）。
+- 签名对象：由本仓库 GitHub Actions 工作流 `.github/workflows/sign-glass.yml` 构建的 `EVE BOX.exe`（Windows x64，单文件 .NET 8；项目为 EVEBoxGlass，发布文件名不带 Glass 后缀）。
 - 隐私：本程序不收集、不上传任何个人信息或遥测数据。仅在提供以下已说明功能时访问公共第三方服务：EVE ESI 状态接口（在线人数）、c3q.cc 星系数据（星系间距查询）、GitHub / Gitee 发布信息（更新检查）。这些请求除连接 IP 与通用 User-Agent 外不携带个人信息，也不会向其他网络系统发送数据。
 - 每次签名请求均由项目维护者人工审核批准。
