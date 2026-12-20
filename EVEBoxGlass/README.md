@@ -86,14 +86,17 @@ dotnet publish EVEBoxGlass/EVEBoxGlass.csproj -c Release -r win-x64 -o <输出�
 
 ## 杀毒软件误报与代码签名
 
-本程序是**未签名的 .NET 单文件自解压 exe**（约 190 MB），且功能是修改 EVE 本地配置文件，容易被
+> **状态（2026-12-21）**：SignPath Foundation 免费代码签名申请未通过，项目暂不做代码签名，继续以未签名版发布。
+> 以下为误报原因与处理方式（含以后若重新做签名的可选方案）。
+
+本程序是**未签名的 .NET 单文件 exe**（约 80 MB），且功能是修改 EVE 本地配置文件，容易被
 Windows SmartScreen、腾讯电脑管家、360、火绒等以「未知发布者 / 疑似病毒」启发式拦截。
 这通常是「未签名 + 自解压单文件 + 新文件无下载信誉」导致的误报，不是程序被感染。
 
 ### 用户侧处理
 
 1. 先核对 SHA256（与发布页的 `SHA256SUMS.txt` 对比）：
-   `certutil -hashfile "EVE BOX Glass.exe" SHA256`
+   `certutil -hashfile "EVE BOX.exe" SHA256`
 2. Windows SmartScreen：点「更多信息」→「仍要运行」。
 3. 腾讯电脑管家 / 360 / 火绒：把文件或文件夹加入信任区/白名单，或从隔离区恢复。
 4. 只从 Gitee / GitHub Releases 官方发布页下载，不要运行来源不明的转发版本。
@@ -107,9 +110,10 @@ Windows SmartScreen、腾讯电脑管家、360、火绒等以「未知发布者 
   附下载页链接与文件 SHA256。
 - 每发一个新版本哈希都会变，建议每个版本发布后提交一次误报，或直接做代码签名。
 
-### 根治：代码签名
+### 代码签名（目前不做，以下为可选方案）
 
 - **自签名证书对 SmartScreen / 杀软无效**，必须由受信任 CA 签发。
+- 2026-12-21：SignPath Foundation 申请未通过，以下方案仅供参考。
 - 免费（开源项目）：SignPath Foundation 提供开源项目免费代码签名（GitHub CI 集成，需 OSI 许可）。
 - 低价：Certum Open Source Code Signing（约 €70/年，个人可申请）；Azure Trusted Signing（约 $9.99/月，个人可用地区有限）。
 - 传统证书：OV 代码签名证书（需验证身份/组织，SmartScreen 信誉随下载量累积）；EV 证书（立即获得 SmartScreen 信任，价格更高）。
