@@ -94,3 +94,9 @@ SignPath Foundation 会看项目知名度和下载量；本仓库目前星标和
   4. 创建 v6.21 Release（GitHub 与 Gitee），Release 页面写明：
      "Free code signing provided by SignPath.io, certificate by SignPath Foundation."，并附 SHA256SUMS.txt。
 - 2026-12-20 提交后已停用每 30 分钟的 SignPath 连通性检测定时任务（避免重复提交申请）。
+
+## 结果
+
+- **2026-12-21**：SignPath Foundation 申请未通过，签名计划停止；项目继续以未签名版发布。
+  误报原因与处理方式见 `EVEBoxGlass/README.md` 的「杀毒软件误报与代码签名」。
+  本目录与 `.github/workflows/sign-glass.yml` 仅作留档（工作流不再使用）。
