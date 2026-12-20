@@ -5,22 +5,29 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using EVEBox.Common.Config;
+using EVEBox.Common.Shared;
+using EVEBox.Features.Backup;
 using EVEBox.Features.ConfigSync;
+using EVEBox.OtherTools;
 
 namespace EVEBoxGlass
 {
     /// <summary>
-    /// EVE BOX 业务桥（.NET 8 版）：直接复用旧业务的 ConfigManager / FileListService / ServerInfo。
+    /// EVE BOX 业务桥（.NET 8 版）：直接复用旧业务的 ConfigManager / FileListService / FileSyncManager /
+    /// BackupCore / RecycleBin / ServerInfo。
     /// 通信：页面(iframe) -> shell.js -> 宿主 Receive("eb1:...") -> 本类 -> PostWebMessageAsJson
     /// </summary>
-    sealed class EveBoxBridge
+    public sealed class EveBoxBridge
     {
         readonly Action<string> send;
         readonly ConfigManager configManager;
         readonly FileListService fileListService;
+        readonly FileSyncManager fileSyncManager = new FileSyncManager();
+        readonly BackupCore backupCore = new BackupCore();
         readonly HttpClient http;
         readonly object sendLock = new object();
 
@@ -34,13 +41,14 @@ namespace EVEBoxGlass
 
         public void Handle(string payload)
         {
-            int id = 0; string cmd = "";
+            int id = 0; string cmd = ""; JsonElement data = default;
             try
             {
                 using var doc = JsonDocument.Parse(payload);
                 var root = doc.RootElement;
                 if (root.TryGetProperty("id", out var idEl) && idEl.ValueKind == JsonValueKind.Number) id = idEl.GetInt32();
                 if (root.TryGetProperty("cmd", out var cmdEl)) cmd = cmdEl.GetString() ?? "";
+                if (root.TryGetProperty("data", out var dataEl)) data = dataEl.Clone();
             }
             catch { return; }
 
@@ -50,8 +58,31 @@ namespace EVEBoxGlass
                 case "scan": Reply(id, Scan()); break;
                 case "openFolder": OpenFolder(id); break;
                 case "status": _ = Task.Run(async () => Reply(id, await StatusAsync())); break;
+                case "backupList": Reply(id, BackupList()); break;
+                case "backupSingleFile": _ = Task.Run(() => BackupSingleFile(id, data)); break;
+                case "backupNow": _ = Task.Run(() => BackupNow(id)); break;
+                case "restoreBackup": _ = Task.Run(() => RestoreBackup(id, data)); break;
+                case "deleteBackup": _ = Task.Run(() => DeleteBackup(id, data)); break;
+                case "deleteAllBackups": _ = Task.Run(() => DeleteAllBackups(id)); break;
+                case "saveBackupRemark": SaveBackupRemark(id, data); break;
+                case "showBackup": ShowBackup(id, data); break;
                 default: Error(id, "未知命令: " + cmd); break;
             }
+        }
+
+        static string Str(JsonElement e, string name)
+        {
+            if (e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String)
+                return v.GetString() ?? "";
+            return "";
+        }
+
+        static bool Bool(JsonElement e, string name)
+        {
+            if (e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) &&
+                (v.ValueKind == JsonValueKind.True || v.ValueKind == JsonValueKind.False))
+                return v.GetBoolean();
+            return false;
         }
 
         void Reply(int id, object result) => Send(JsonSerializer.Serialize(new { eb = 1, id = id, ok = true, result }));
@@ -113,6 +144,185 @@ namespace EVEBoxGlass
                     Process.Start(new ProcessStartInfo { FileName = "explorer.exe", Arguments = "\"" + folder + "\"", UseShellExecute = true });
                 }
                 Reply(id, new { });
+            }
+            catch (Exception ex) { Error(id, ex.Message); }
+        }
+
+        // ---------------- 备份管理 ----------------
+
+        BackupFolderInfo FindBackup(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return null;
+            return fileSyncManager.GetBackupFolders(configManager.GetBackupPath())
+                .FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+        }
+
+        object BackupList()
+        {
+            string basePath = configManager.GetBackupPath();
+            var list = fileSyncManager.GetBackupFolders(basePath);
+            var remarks = configManager.GetBackupRemarks();
+            var userRemarks = configManager.GetUserRemarks() ?? new Dictionary<string, string>();
+            var items = new List<Dictionary<string, object>>();
+            foreach (var b in list)
+            {
+                var o = new Dictionary<string, object>
+                {
+                    ["name"] = b.Name,
+                    ["path"] = b.Path,
+                    ["isFile"] = b.IsFile,
+                    ["time"] = b.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss"),
+                    ["fileCount"] = b.FileCount,
+                    ["remark"] = remarks.TryGetValue(b.Name, out var r) ? (r ?? "") : ""
+                };
+                if (b.IsFile)
+                {
+                    var um = Regex.Match(b.Name, @"^core_user_(\d+)");
+                    var cm = Regex.Match(b.Name, @"^core_char_(\d+)");
+                    if (um.Success)
+                    {
+                        string uid = um.Groups[1].Value;
+                        o["kind"] = "user";
+                        o["targetId"] = uid;
+                        o["targetRemark"] = userRemarks.TryGetValue(uid, out var ur) ? (ur ?? "") : "";
+                    }
+                    else if (cm.Success)
+                    {
+                        string cid = cm.Groups[1].Value;
+                        o["kind"] = "char";
+                        o["targetId"] = cid;
+                        o["targetName"] = CharacterCacheManager.GetCachedName(cid) ?? "";
+                    }
+                    else o["kind"] = "file";
+                }
+                else o["kind"] = "folder";
+                items.Add(o);
+            }
+            return new Dictionary<string, object> { ["backupPath"] = basePath, ["backups"] = items };
+        }
+
+        void BackupSingleFile(int id, JsonElement data)
+        {
+            try
+            {
+                string fileName = Str(data, "fileName");
+                string folder = configManager.Config.CachedPath ?? "";
+                if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder)) { Error(id, "请先选择有效的EVE配置文件夹"); return; }
+                if (string.IsNullOrEmpty(fileName) || fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) { Error(id, "文件名无效"); return; }
+                string full = Path.Combine(folder, fileName);
+                if (!File.Exists(full)) { Error(id, "文件不存在：" + fileName); return; }
+                var result = backupCore.BackupSingleFile(full, configManager.GetBackupPath());
+                if (!result.Success) { Error(id, result.Message); return; }
+                Reply(id, new { path = result.Path, name = Path.GetFileName(result.Path) });
+            }
+            catch (Exception ex) { Error(id, ex.Message); }
+        }
+
+        void BackupNow(int id)
+        {
+            try
+            {
+                string folder = configManager.Config.CachedPath ?? "";
+                if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
+                {
+                    Error(id, "请先选择有效的EVE配置文件夹");
+                    return;
+                }
+                var result = backupCore.BackupWholeFolder(folder,
+                    bp => fileSyncManager.BackupFolder(folder, null, bp),
+                    configManager.GetBackupPath());
+                if (!result.Success) { Error(id, result.Message); return; }
+                Reply(id, new { path = result.Path, name = Path.GetFileName(result.Path) });
+            }
+            catch (Exception ex) { Error(id, ex.Message); }
+        }
+
+        void RestoreBackup(int id, JsonElement data)
+        {
+            try
+            {
+                string name = Str(data, "name");
+                bool force = Bool(data, "force");
+                var b = FindBackup(name);
+                if (b == null) { Error(id, "备份不存在：" + name); return; }
+
+                var item = new BackupItem { Name = b.Name, Path = b.Path, IsFile = b.IsFile, CreatedAt = b.CreatedAt };
+
+                if (BackupCore.RequiresClientClosed(item) && EveClientGuard.IsClientRunning())
+                {
+                    if (!force) { Reply(id, new { needCloseClient = true }); return; }
+                    EveClientGuard.KillAllClients();
+                    Thread.Sleep(1000);
+                }
+
+                string target = configManager.Config.CachedPath ?? "";
+                if (string.IsNullOrEmpty(target) || !Directory.Exists(target))
+                {
+                    Error(id, "请先选择目标文件夹");
+                    return;
+                }
+
+                var result = backupCore.Restore(item, target, (s, d) => fileSyncManager.CopyDirectory(s, d));
+                if (!result.Success) { Error(id, result.Message); return; }
+                Reply(id, new { restored = true, name = name });
+            }
+            catch (Exception ex) { Error(id, ex.Message); }
+        }
+
+        void DeleteBackup(int id, JsonElement data)
+        {
+            try
+            {
+                string name = Str(data, "name");
+                var b = FindBackup(name);
+                if (b == null) { Error(id, "备份不存在：" + name); return; }
+                if (!RecycleBin.ShanChu(b.Path, out string error)) { Error(id, error); return; }
+                configManager.RemoveBackupRemark(b.Name);
+                configManager.FlushSave();
+                Reply(id, new { deleted = true, name = name });
+            }
+            catch (Exception ex) { Error(id, ex.Message); }
+        }
+
+        void DeleteAllBackups(int id)
+        {
+            try
+            {
+                int count = fileSyncManager.DeleteAllBackups(null, configManager.GetBackupPath());
+                if (count > 0)
+                {
+                    configManager.ClearBackupRemarks();
+                    configManager.FlushSave();
+                }
+                Reply(id, new { deleted = count });
+            }
+            catch (Exception ex) { Error(id, ex.Message); }
+        }
+
+        void SaveBackupRemark(int id, JsonElement data)
+        {
+            try
+            {
+                string name = Str(data, "name");
+                string remark = Str(data, "remark");
+                if (string.IsNullOrEmpty(name)) { Error(id, "缺少备份名"); return; }
+                configManager.SaveBackupRemark(name, remark);
+                configManager.FlushSave();
+                Reply(id, new { saved = true, remark = remark.Trim() });
+            }
+            catch (Exception ex) { Error(id, ex.Message); }
+        }
+
+        void ShowBackup(int id, JsonElement data)
+        {
+            try
+            {
+                string name = Str(data, "name");
+                var b = FindBackup(name);
+                if (b == null) { Error(id, "备份不存在：" + name); return; }
+                string path = b.IsFile ? Path.GetDirectoryName(b.Path) : b.Path;
+                Process.Start(new ProcessStartInfo { FileName = "explorer.exe", Arguments = "\"" + path + "\"", UseShellExecute = true });
+                Reply(id, new { shown = true });
             }
             catch (Exception ex) { Error(id, ex.Message); }
         }

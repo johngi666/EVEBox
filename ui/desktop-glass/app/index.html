@@ -27,38 +27,68 @@
     </div>
   </aside>
   <main class="main">
-    <section class="dg-card toolbar">
-      <div class="server-row">
-        <span class="label">服务器:</span>
-        <select id="serverSelect" aria-label="服务器"></select>
-        <button class="dg-chip" id="btnOpenFolder">打开当前配置文件夹</button>
-        <button class="dg-action" id="btnQuickCover">快捷覆盖</button>
+    <!-- ================= 配置同步 ================= -->
+    <div id="page-sync" class="page">
+      <section class="dg-card toolbar">
+        <div class="server-row">
+          <span class="label">服务器:</span>
+          <select id="serverSelect" aria-label="服务器"></select>
+          <button class="dg-chip" id="btnOpenFolder">打开当前配置文件夹</button>
+          <button class="dg-action" id="btnQuickCover">快捷覆盖</button>
+        </div>
+        <div class="folder-path dg-muted" id="folderPath">正在读取配置…</div>
+      </section>
+      <section class="dg-card headbar">
+        <div class="title">配置同步</div>
+        <div class="subtitle dg-muted">点表格里的「备份」或「同步」按钮；本页为 PoC，只读展示配置目录。</div>
+      </section>
+      <div class="tables">
+        <section class="dg-card table-card">
+          <div class="table-title">用户配置文件 <span id="userCount" class="dg-muted"></span></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>用户</th><th>修改时间</th><th>操作</th></tr></thead>
+              <tbody id="userRows"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="dg-card table-card">
+          <div class="table-title">角色配置文件 <span id="charCount" class="dg-muted"></span></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>角色名</th><th>角色ID</th><th>修改时间</th><th>操作</th></tr></thead>
+              <tbody id="charRows"></tbody>
+            </table>
+          </div>
+        </section>
       </div>
-      <div class="folder-path dg-muted" id="folderPath">正在读取配置…</div>
-    </section>
-    <section class="dg-card headbar">
-      <div class="title">配置同步</div>
-      <div class="subtitle dg-muted">PoC 阶段：只读展示真实配置目录；写操作（备份 / 同步 / 覆盖）待迁移。</div>
-    </section>
-    <div class="tables">
-      <section class="dg-card table-card">
-        <div class="table-title">用户配置文件 <span id="userCount" class="dg-muted"></span></div>
+    </div>
+
+    <!-- ================= 备份管理 ================= -->
+    <div id="page-backup" class="page" hidden>
+      <section class="dg-card toolbar">
+        <div class="server-row">
+          <span class="label">备份管理</span>
+          <span class="dg-muted" id="backupCount"></span>
+          <span class="grow"></span>
+          <button class="dg-action" id="btnBackupNow">备份当前配置</button>
+          <button class="dg-chip" id="btnDeleteAllBackups">删除所有备份</button>
+        </div>
+        <div class="folder-path dg-muted" id="backupPath"></div>
+      </section>
+      <section class="dg-card table-card backup-card">
         <div class="table-wrap">
           <table>
-            <thead><tr><th>用户</th><th>修改时间</th><th>操作</th></tr></thead>
-            <tbody id="userRows"></tbody>
+            <thead><tr><th>备份名</th><th>备注</th><th>时间</th><th class="col-act">显示</th><th class="col-act">还原</th><th class="col-act">删除</th></tr></thead>
+            <tbody id="backupRows"></tbody>
           </table>
         </div>
       </section>
-      <section class="dg-card table-card">
-        <div class="table-title">角色配置文件 <span id="charCount" class="dg-muted"></span></div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>角色名</th><th>角色ID</th><th>修改时间</th><th>操作</th></tr></thead>
-            <tbody id="charRows"></tbody>
-          </table>
-        </div>
-      </section>
+    </div>
+
+    <div id="other-page" class="dg-card other-page" hidden>
+      <div class="title" id="otherTitle"></div>
+      <div class="subtitle dg-muted">该页面待迁移到新 UI（PoC 阶段）。</div>
     </div>
   </main>
 </div>
