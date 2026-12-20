@@ -496,16 +496,7 @@
     currentTool = tool;
     Array.prototype.forEach.call(document.querySelectorAll('#toolsNav .tool-item'), function (b) { b.classList.toggle('active', b.dataset.tool === tool); });
     var box = $('toolContent'); box.innerHTML = '';
-    if (tool === 'chat') {
-      box.appendChild(el('div', 'title', '查看聊天记录'));
-      box.appendChild(el('div', 'subtitle dg-muted', '该页面尚未迁移到新 UI；旧版功能仍可在 EVE BOX.exe 中使用。'));
-      return;
-    }
-    if (tool === 'scanner') {
-      box.appendChild(el('div', 'title', '舰载扫描'));
-      box.appendChild(el('div', 'subtitle dg-muted', '开发中…\n\n有 bug 或者建议请游戏内邮件联系：曙光服-醉晚月'));
-      return;
-    }
+    if (tool === 'chat') { renderChatLogTool(box); return; }
     if (tool === 'distance') { renderDistanceTool(box); return; }
     renderTemplateTool(box, TEMPLATE_MODULES[tool]);
   }
@@ -605,6 +596,180 @@
       }).catch(function (e) { toast(e.message); });
     });
     box.appendChild(go); box.appendChild(result);
+  }
+
+  // ----- 查看聊天记录 -----
+  function cleanupDialog(chars, onConfirm) {
+    var mask = el('div', 'modal-mask');
+    var dlg = el('div', 'dg-dialog modal');
+    dlg.appendChild(el('div', 'modal-title', '清理旧聊天记录'));
+    dlg.appendChild(el('div', 'modal-text', '早于保留天数的日志文件会送入回收站（可还原）。请选择要清理的角色：'));
+    dlg.appendChild(el('div', 'modal-text', '保留最近（天）：'));
+    var daysInput = document.createElement('input');
+    daysInput.type = 'number'; daysInput.className = 'modal-input';
+    daysInput.min = '1'; daysInput.max = '3650'; daysInput.value = '90';
+    daysInput.style.marginBottom = '6px';
+    dlg.appendChild(daysInput);
+    var list = el('div', 'chat-char-checks');
+    var boxes = [];
+    chars.forEach(function (c) {
+      var lab = el('label', 'chat-char-check');
+      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = true; cb.value = c.id;
+      lab.appendChild(cb);
+      lab.appendChild(el('span', '', c.name + '（' + c.fileCount + ' 个文件）'));
+      list.appendChild(lab);
+      boxes.push(cb);
+    });
+    dlg.appendChild(list);
+    var row = el('div', 'modal-actions');
+    var cancel = el('button', 'dg-chip', '取消');
+    var ok = el('button', 'dg-action', '清理');
+    cancel.addEventListener('click', function () { mask.remove(); });
+    ok.addEventListener('click', function () {
+      var days = parseInt(daysInput.value, 10);
+      if (!days || days < 1 || days > 3650) { toast('保留天数需在 1~3650 之间'); return; }
+      var ids = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
+      if (!ids.length) { toast('请至少选择一个角色'); return; }
+      mask.remove();
+      onConfirm(days, ids);
+    });
+    row.appendChild(cancel); row.appendChild(ok);
+    dlg.appendChild(row); mask.appendChild(dlg);
+    document.body.appendChild(mask);
+  }
+  function renderChatLogTool(box) {
+    box.appendChild(el('div', 'title', '查看聊天记录'));
+    box.appendChild(el('div', 'subtitle dg-muted', '只解析文件名建立索引，先按角色分类、再按频道分类；选好时间段后提取对应的日志文件，按时间顺序合并成一条时间线，生成 txt 并自动用记事本打开。'));
+    var dirLine = el('div', 'folder-path dg-muted', '日志目录：');
+    box.appendChild(dirLine);
+    var row = el('div', 'server-row'); row.style.margin = '8px 0';
+    var btnScan = el('button', 'dg-chip', '扫描 / 刷新');
+    var btnOpen = el('button', 'dg-chip', '打开目录');
+    var btnClean = el('button', 'dg-chip', '清理旧记录');
+    row.appendChild(btnScan); row.appendChild(btnOpen); row.appendChild(btnClean);
+    box.appendChild(row);
+
+    var pickRow = el('div', 'server-row');
+    var charSel = document.createElement('select');
+    pickRow.appendChild(el('span', 'label', '角色：')); pickRow.appendChild(charSel);
+    var chSel = document.createElement('select');
+    pickRow.appendChild(el('span', 'label', '频道：')); pickRow.appendChild(chSel);
+    box.appendChild(pickRow);
+
+    var timeRow = el('div', 'server-row'); timeRow.style.margin = '8px 0';
+    var fromInput = document.createElement('input'); fromInput.type = 'date'; fromInput.className = 'date-input';
+    var toInput = document.createElement('input'); toInput.type = 'date'; toInput.className = 'date-input';
+    var btnExtract = el('button', 'dg-action', '提取记录');
+    btnExtract.disabled = true;
+    timeRow.appendChild(el('span', 'label', '时间段：'));
+    timeRow.appendChild(fromInput); timeRow.appendChild(el('span', '', '~')); timeRow.appendChild(toInput);
+    timeRow.appendChild(btnExtract);
+    box.appendChild(timeRow);
+
+    var status = el('div', 'subtitle dg-muted', '正在准备…'); box.appendChild(status);
+    box.appendChild(el('div', 'tool-subtitle', '匹配到的日志文件：'));
+    var fileList = el('div', 'chat-file-list'); box.appendChild(fileList);
+    var result = el('div', 'tool-result dg-muted', ''); box.appendChild(result);
+
+    var chars = [], charId = '', channel = '', files = [];
+    function currentChar() { for (var i = 0; i < chars.length; i++) if (chars[i].id === charId) return chars[i]; return null; }
+    function currentChannel() {
+      var c = currentChar(); if (!c) return null;
+      for (var i = 0; i < c.channels.length; i++) if (c.channels[i].name === channel) return c.channels[i];
+      return null;
+    }
+    function updateMatches() {
+      files = currentChannel() ? currentChannel().files : [];
+      var from = fromInput.value, to = toInput.value;
+      fileList.innerHTML = '';
+      if (from && to && to < from) { status.textContent = '结束日期早于开始日期，请重新选择时间段。'; btnExtract.disabled = true; return; }
+      var matched = files.filter(function (f) {
+        var day = (f.time || '').slice(0, 10);
+        return (!from || day >= from) && (!to || day <= to);
+      });
+      matched.forEach(function (f) {
+        var line = el('div', 'chat-file-line', f.time + '  ·  ' + f.sizeKb + ' KB  ·  ' + f.name);
+        line.title = f.name; fileList.appendChild(line);
+      });
+      if (!matched.length) { status.textContent = '该时间段内没有匹配的日志文件，换个时间段试试。'; btnExtract.disabled = true; return; }
+      var totalMb = matched.reduce(function (a, b) { return a + (b.sizeKb || 0); }, 0) / 1024;
+      var min = matched.reduce(function (a, b) { return a.time < b.time ? a : b; }).time;
+      var max = matched.reduce(function (a, b) { return a.time > b.time ? a : b; }).time;
+      status.textContent = '匹配 ' + matched.length + ' 个文件，合计 ' + totalMb.toFixed(2) + ' MB（会话时间 ' + min + ' ~ ' + max + '）';
+      btnExtract.disabled = false;
+    }
+    function channelChanged(resetDates) {
+      chSel.innerHTML = '';
+      var c = currentChar();
+      if (c) {
+        c.channels.forEach(function (x) {
+          var o = document.createElement('option'); o.value = x.name; o.textContent = x.name + '（' + x.count + ' 个文件）'; chSel.appendChild(o);
+        });
+        if (!channel || !c.channels.some(function (x) { return x.name === channel; })) channel = c.channels.length ? c.channels[0].name : '';
+        if (channel) chSel.value = channel;
+      }
+      if (resetDates) {
+        var cur = currentChannel();
+        if (cur && cur.files.length) {
+          var ts = cur.files.map(function (f) { return f.time; });
+          fromInput.value = ts.reduce(function (a, b) { return a < b ? a : b; }).slice(0, 10);
+          toInput.value = ts.reduce(function (a, b) { return a > b ? a : b; }).slice(0, 10);
+        } else { fromInput.value = ''; toInput.value = ''; }
+      }
+      updateMatches();
+    }
+    function fillChars() {
+      charSel.innerHTML = '';
+      chars.forEach(function (c) {
+        var o = document.createElement('option'); o.value = c.id; o.textContent = c.name + '（' + c.id + '，' + c.fileCount + ' 个文件）'; charSel.appendChild(o);
+      });
+      if (!charId || !chars.some(function (c) { return c.id === charId; })) charId = chars.length ? chars[0].id : '';
+      if (charId) charSel.value = charId;
+      channel = '';
+      channelChanged(true);
+    }
+    function scan() {
+      status.textContent = '正在扫描日志目录（只解析文件名）…';
+      btnScan.disabled = true;
+      eb('chatLogScan', {}, 60000).then(function (res) {
+        btnScan.disabled = false;
+        dirLine.textContent = '日志目录：' + res.dir;
+        if (!res.exists) { status.textContent = '没有找到日志目录，请确认游戏里开启了聊天记录保存。'; btnExtract.disabled = true; chars = []; charSel.innerHTML = ''; chSel.innerHTML = ''; fileList.innerHTML = ''; btnClean.disabled = true; return; }
+        btnClean.disabled = false;
+        chars = res.characters || [];
+        if (!chars.length) { status.textContent = '目录里没有识别到聊天记录文件。'; btnExtract.disabled = true; charSel.innerHTML = ''; chSel.innerHTML = ''; fileList.innerHTML = ''; return; }
+        fillChars();
+      }).catch(function (e) { btnScan.disabled = false; status.textContent = '扫描失败：' + e.message; });
+    }
+    charSel.addEventListener('change', function () { charId = charSel.value; channel = ''; channelChanged(true); });
+    chSel.addEventListener('change', function () { channel = chSel.value; channelChanged(true); });
+    fromInput.addEventListener('change', updateMatches);
+    toInput.addEventListener('change', updateMatches);
+    btnScan.addEventListener('click', scan);
+    btnOpen.addEventListener('click', function () { eb('chatLogOpenDir').catch(function (e) { toast(e.message); }); });
+    btnExtract.addEventListener('click', function () {
+      var ch = currentChar();
+      if (!ch || !channel || btnExtract.disabled) return;
+      btnExtract.disabled = true;
+      toast('正在提取…');
+      eb('chatLogExtract', { charId: ch.id, channel: channel, from: fromInput.value, to: toInput.value }, 120000).then(function (r) {
+        btnExtract.disabled = false;
+        result.textContent = r.message || '提取完成';
+        toast('提取完成');
+      }).catch(function (e) { btnExtract.disabled = false; result.textContent = '生成失败：' + e.message; toast('生成失败：' + e.message); });
+    });
+    btnClean.addEventListener('click', function () {
+      if (!chars.length) { toast('请先扫描日志'); return; }
+      cleanupDialog(chars, function (days, ids) {
+        toast('正在清理…');
+        eb('chatLogCleanup', { days: days, charIds: ids }, 300000).then(function (r) {
+          toast(r.message || '清理完成');
+          result.textContent = (r.message || '清理完成') + (r.failedItems && r.failedItems.length ? '\n失败明细：\n' + r.failedItems.join('\n') : '');
+          scan();
+        }).catch(function (e) { toast('清理失败：' + e.message); });
+      });
+    });
+    scan();
   }
 
   // ----- 使用说明 / 日志 / 更新 -----

@@ -42,8 +42,8 @@ dotnet publish EVEBoxGlass/EVEBoxGlass.csproj -c Release -r win-x64 -o <输出�
   - 配置方案导入（ConfigSchemeImportService）：内置方案包列表、导入（覆盖同类型文件）、自定义包、打开目标
   - 种菜/装配/总览模板导入（TemplateImportService）：内置模板、自定义导入、打开目标
   - 星系间距查询（C3qSystemDataSource + SystemSearch + SystemDistanceCalculator）：搜索候选、计算光年距离
-  - 查看聊天记录：尚未迁移（占位，旧版 EVE BOX.exe 仍可用）
-  - 舰载扫描：沿用旧版占位「开发中」
+  - 查看聊天记录（ChatLogService + ChatLogCleanupCore）：扫描角色/频道索引、按时间段提取合并 txt 并打开记事本、清理旧记录（按保留天数，送回收站）
+  - 舰载扫描入口已按用户要求移除
 - 使用说明（HelpText）、操作日志（LogService，新宿主内存日志）、更新（版本信息 + 线上检查 + 打开发布页）
 - 三服在线人数（HttpClient）
 - 隐私模式开关（界面遮蔽 + 写入配置）、深浅色切换、舰船标签开关、打开配置目录
@@ -67,6 +67,7 @@ dotnet publish EVEBoxGlass/EVEBoxGlass.csproj -c Release -r win-x64 -o <输出�
 | `schemeList` / `schemeSwitch` / `schemeUpdate` / `schemeBackup` / `schemeRestore` / `schemeRemove` / `schemeShow` / `schemeCreate` / `schemeAdd` | 配置方案管理 |
 | `templateList` / `templateImport` / `templateOpenTarget` | 4 类导入（配置方案/种菜/装配/总览） |
 | `distanceSearch` / `distanceCalc` | 星系搜索与间距计算 |
+| `chatLogScan` / `chatLogExtract` / `chatLogCleanup` / `chatLogOpenDir` | 聊天记录索引、提取、清理（回收站）、打开目录 |
 | `shipTagState` / `shipTagToggle` / `savePrivacy` | 舰船标签开关、隐私模式写入 |
 
 ## 可选调试日志

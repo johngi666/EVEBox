@@ -83,3 +83,11 @@ td { padding: 5px 6px; border-bottom: 1px solid var(--dg-stroke); vertical-align
 .modal-input:focus-visible { outline: 2px solid var(--dg-accent); outline-offset: 1px; }
 
 .path-cell { word-break: break-all; max-width: 300px; }
+
+.date-input { font: inherit; font-size: 12.5px; color: var(--dg-ink); background: rgb(var(--dg-plate) / .72); border: 1px solid var(--dg-stroke); border-radius: 8px; padding: 4px 8px; }
+.date-input:focus-visible { outline: 2px solid var(--dg-accent); outline-offset: 1px; }
+.chat-file-list { max-height: 200px; overflow: auto; border: 1px solid var(--dg-stroke); border-radius: 10px; padding: 6px 8px; }
+.chat-file-line { font-size: 12px; line-height: 1.9; border-bottom: 1px solid var(--dg-stroke); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-file-line:last-child { border-bottom: 0; }
+.chat-char-checks { display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow: auto; margin-bottom: 12px; }
+.chat-char-check { display: flex; gap: 8px; align-items: center; font-size: 12.5px; }

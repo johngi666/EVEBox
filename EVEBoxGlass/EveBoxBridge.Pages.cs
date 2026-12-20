@@ -14,6 +14,7 @@ using EVEBox.Features.ConfigScheme;
 using EVEBox.Features.Logging;
 using EVEBox.Features.ShipTags;
 using EVEBox.OtherTools;
+using EVEBox.OtherTools.ChatLog;
 using EVEBox.OtherTools.ConfigSchemeImport;
 using EVEBox.OtherTools.TemplateImport;
 using EVEBox.OtherTools.SystemDistance;
@@ -24,6 +25,8 @@ namespace EVEBoxGlass
     {
         readonly LogService logService = new LogService();
         readonly Dictionary<string, IReadOnlyList<SolarSystem>> systemCache = new Dictionary<string, IReadOnlyList<SolarSystem>>();
+        readonly ChatLogService chatLogService = new ChatLogService(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "EVE", "logs", "Chatlogs"));
 
         bool TryHandleExtra(int id, string cmd, JsonElement data)
         {
@@ -37,6 +40,10 @@ namespace EVEBoxGlass
                 case "pickFolder": PickFolder(id, Str(data, "title")); return true;
                 case "pickFile": PickFile(id, Str(data, "title"), Str(data, "filter")); return true;
                 case "openUrl": OpenUrl(id, data); return true;
+                case "chatLogScan": _ = Task.Run(() => ChatLogScan(id)); return true;
+                case "chatLogExtract": _ = Task.Run(() => ChatLogExtract(id, data)); return true;
+                case "chatLogCleanup": _ = Task.Run(() => ChatLogCleanup(id, data)); return true;
+                case "chatLogOpenDir": ChatLogOpenDir(id); return true;
                 case "distanceSearch": _ = Task.Run(() => DistanceSearch(id, data)); return true;
                 case "distanceCalc": _ = Task.Run(() => DistanceCalc(id, data)); return true;
                 case "schemeList": Reply(id, new { schemes = SchemeList() }); return true;
@@ -557,6 +564,114 @@ namespace EVEBoxGlass
                 string folder = m.TargetFolder;
                 if (!string.IsNullOrEmpty(folder) && Directory.Exists(folder))
                     Process.Start(new ProcessStartInfo { FileName = "explorer.exe", Arguments = "\"" + folder + "\"", UseShellExecute = true });
+                Reply(id, new { });
+            }
+            catch (Exception ex) { Error(id, ex.Message); }
+        }
+
+        // ---------------- 查看聊天记录 ----------------
+
+        void ChatLogScan(int id)
+        {
+            try
+            {
+                var chars = chatLogService.SaoMiao();
+                var list = chars.Select(c => new Dictionary<string, object>
+                {
+                    ["id"] = c.Id,
+                    ["name"] = c.MingCheng,
+                    ["fileCount"] = c.WenJianShu,
+                    ["channels"] = c.PinDaoBiao
+                        .OrderByDescending(kv => kv.Value.Count).ThenBy(kv => kv.Key, StringComparer.CurrentCulture)
+                        .Select(kv => (object)new Dictionary<string, object>
+                        {
+                            ["name"] = kv.Key,
+                            ["count"] = kv.Value.Count,
+                            ["files"] = kv.Value.Select(f => (object)new Dictionary<string, object>
+                            {
+                                ["name"] = f.WenJianMing,
+                                ["sizeKb"] = Math.Round(f.DaXiao / 1024.0, 1),
+                                ["time"] = f.BenDiShiJian.ToString("yyyy-MM-dd HH:mm")
+                            }).ToList()
+                        }).ToList()
+                }).ToList();
+                logService.Log("查看聊天记录", "扫描完成", chars.Count + " 个角色，" + chars.Sum(c => c.WenJianShu) + " 个日志文件");
+                Reply(id, new { dir = chatLogService.RizhiMuLu, exists = chatLogService.MuLuCunZai, characters = list });
+            }
+            catch (Exception ex) { Error(id, "扫描失败：" + ex.Message); }
+        }
+
+        void ChatLogExtract(int id, JsonElement data)
+        {
+            try
+            {
+                string charId = Str(data, "charId");
+                string channel = Str(data, "channel");
+                DateTime from, to;
+                if (!DateTime.TryParse(Str(data, "from"), out from) || !DateTime.TryParse(Str(data, "to"), out to))
+                { Error(id, "时间段无效"); return; }
+                var chars = chatLogService.SaoMiao();
+                var ch = chars.FirstOrDefault(c => c.Id == charId);
+                if (ch == null) { Error(id, "角色不存在，请重新扫描"); return; }
+                if (!ch.PinDaoBiao.TryGetValue(channel, out var files)) { Error(id, "频道不存在，请重新扫描"); return; }
+                var matched = ChatLogService.GuoLu(files, from, to);
+                if (matched.Count == 0) { Error(id, "该时间段内没有匹配的日志文件"); return; }
+                string output = ChatLogService.ZhiShuChuLuJing(ch.MingCheng, from, to);
+                var result = chatLogService.HuiZong(output, ch, channel, from.Date, to.Date, matched);
+                ChatLogService.DaKaiWenJian(result.ShuChuLuJing);
+                logService.Log("查看聊天记录", "导出", $"[{ch.MingCheng}/{channel}] {from:yyyy-MM-dd}~{to:yyyy-MM-dd}：{result.WenJianShu} 个文件 / {result.TiaoShu} 条 → {result.ShuChuLuJing}");
+                Reply(id, new
+                {
+                    fileCount = result.WenJianShu,
+                    messageCount = result.TiaoShu,
+                    bytes = result.ZiJieShu,
+                    outputPath = result.ShuChuLuJing,
+                    message = $"已汇总 {result.WenJianShu} 个文件 / {result.TiaoShu} 条消息，输出 {result.ZiJieShu / 1024.0 / 1024.0:0.##} MB，已用记事本打开：{result.ShuChuLuJing}"
+                });
+            }
+            catch (Exception ex) { Error(id, "生成失败：" + ex.Message); }
+        }
+
+        void ChatLogCleanup(int id, JsonElement data)
+        {
+            try
+            {
+                int days = 90;
+                if (data.ValueKind == JsonValueKind.Object && data.TryGetProperty("days", out var dEl) && dEl.ValueKind == JsonValueKind.Number)
+                    days = dEl.GetInt32();
+                var wanted = new HashSet<string>();
+                if (data.ValueKind == JsonValueKind.Object && data.TryGetProperty("charIds", out var idsEl) && idsEl.ValueKind == JsonValueKind.Array)
+                    foreach (var x in idsEl.EnumerateArray()) if (x.ValueKind == JsonValueKind.String) wanted.Add(x.GetString());
+                var chars = chatLogService.SaoMiao();
+                var selectedChars = wanted.Count == 0 ? chars : chars.Where(c => wanted.Contains(c.Id)).ToList();
+                var selection = ChatLogCleanupCore.XuanZe(selectedChars, DateTime.Today, days);
+                if (selection.Kong)
+                {
+                    Reply(id, new { deleted = 0, failed = 0, freedBytes = 0L, skipped = selection.TiaoGuoShu, selected = 0, message = "没有超过保留天数的日志文件。" });
+                    return;
+                }
+                var result = ChatLogCleanupCore.QingLi(selection.WenJian);
+                logService.Log("清理聊天记录", "完成", $"保留 {days} 天，清理 {result.ChengGongShu} 个，失败 {result.ShiBaiShu} 个，释放 {result.ShiFangZiJie / 1024.0 / 1024.0:0.##} MB");
+                Reply(id, new
+                {
+                    deleted = result.ChengGongShu,
+                    failed = result.ShiBaiShu,
+                    freedBytes = result.ShiFangZiJie,
+                    skipped = selection.TiaoGuoShu,
+                    selected = selection.ShuLiang,
+                    failedItems = result.ShiBaiXiang.Take(10).ToList(),
+                    message = $"保留最近 {ChatLogCleanupCore.GuiFanBaoLiuTianShu(days)} 天：已清理 {result.ChengGongShu} 个文件（{result.ShiFangZiJie / 1024.0 / 1024.0:0.##} MB），失败 {result.ShiBaiShu} 个。"
+                });
+            }
+            catch (Exception ex) { Error(id, "清理失败：" + ex.Message); }
+        }
+
+        void ChatLogOpenDir(int id)
+        {
+            try
+            {
+                if (!Directory.Exists(chatLogService.RizhiMuLu)) { Error(id, "日志目录不存在：" + chatLogService.RizhiMuLu); return; }
+                Process.Start(new ProcessStartInfo { FileName = "explorer.exe", Arguments = "\"" + chatLogService.RizhiMuLu + "\"", UseShellExecute = true });
                 Reply(id, new { });
             }
             catch (Exception ex) { Error(id, ex.Message); }
