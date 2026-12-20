@@ -93,7 +93,18 @@ select, .remark-input, .remark-input:focus, .date-input, .modal-input {
 .tool-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 4px; border-bottom: 1px solid var(--dg-stroke); }
 .tool-row:last-child { border-bottom: 0; }
 .tool-result { margin-top: 12px; white-space: pre-wrap; line-height: 1.7; }
-.help-pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: inherit; font-size: 12.5px; line-height: 1.7; }
+/* 使用说明：旧版 80 列排版整体水平居中，正文保持左对齐、窗口变窄时自动换行 */
+.help-pre {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 6px 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: "Microsoft YaHei", "Segoe UI", var(--dg-font);
+  font-size: 12.5px;
+  line-height: 1.75;
+}
 .log-list { padding: 6px 4px; }
 .log-line { font-size: 12.5px; line-height: 1.9; border-bottom: 1px solid var(--dg-stroke); white-space: pre-wrap; word-break: break-word; }
 .log-line:last-child { border-bottom: 0; }
