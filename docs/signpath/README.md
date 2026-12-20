@@ -72,3 +72,25 @@ SignPath Foundation 会看项目知名度和下载量；本仓库目前星标和
 - Exe 的版本元数据（产品名、产品版本、文件版本、公司、版权）已补齐，修改版本号时
   `EVEBoxGlass.csproj` 的 `<Version>`/`<FileVersion>`/`<InformationalVersion>` 要与 artifact
   configuration 的参数一致（已通过工作流传参自动带出）。
+
+## 进度记录
+
+- **2026-12-20 22:33**：SignPath Foundation 申请已通过 https://signpath.org/apply 的 HubSpot 表单提交成功
+  （浏览器显示 "Form submitted — Thank you, we'll be in touch soon."）。
+  - 提交方式：QQ 浏览器 + reCAPTCHA 人工验证（"cars" 图片题）
+  - 提交人：johngi666 / 醉晚月 / 793447240@qq.com
+  - 项目：EVE BOX；仓库 https://github.com/johngi666/EVEBox（main，v6.21 玻璃版）
+  - 申请类别：Gaming；Build System：GitHub Actions；Maintainer Type：Individual maintainer(s)
+  - 申请渠道：AI / LLM tools（DeepSeek AI assistant 推荐）
+  - 提交前已给 GitHub v6.19 Release 页面补上 SignPath 代码签名策略声明
+- 等待 SignPath 人工审核（可能几天到几周；留意邮箱 793447240@qq.com 的通知；也可能要求补充信息）。
+- 审核通过后要做的：
+  1. 登录 https://app.signpath.io ，按本文件「二、通过之后的 SignPath 后台配置」完成：Trusted Build System GitHub.com、
+     Project（slug 建议 eve-box）、Artifact Configuration（docs/signpath/artifact-configuration.xml，slug glass-exe）、
+     Signing Policy（slug release-signing，手动审批）、API Token、SignPath GitHub App。
+  2. GitHub 仓库 Settings → Secrets and variables → Actions：Secrets 加 SIGNPATH_API_TOKEN；Variables 加
+     SIGNPATH_ORGANIZATION_ID / SIGNPATH_PROJECT_SLUG / SIGNPATH_SIGNING_POLICY_SLUG。
+  3. Actions 运行 "Sign EVE BOX Glass"，在 SignPath 页面批准签名请求；工作流会产出已签名的 EVE BOX.exe 并生成 SHA256。
+  4. 创建 v6.21 Release（GitHub 与 Gitee），Release 页面写明：
+     "Free code signing provided by SignPath.io, certificate by SignPath Foundation."，并附 SHA256SUMS.txt。
+- 2026-12-20 提交后已停用每 30 分钟的 SignPath 连通性检测定时任务（避免重复提交申请）。
