@@ -804,6 +804,11 @@
     var i = 0;
     while (i < lines.length) {
       var line = lines[i];
+      if (line.trim() === 'EVE BOX 使用说明') {
+        host.appendChild(el('div', 'help-line help-main-title', line.trim()));
+        i++;
+        continue;
+      }
       if (line.trim() === '【使用步骤】') {
         host.appendChild(el('div', 'help-line', line));
         i++;

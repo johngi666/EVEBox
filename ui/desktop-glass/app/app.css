@@ -106,6 +106,14 @@ select, .remark-input, .remark-input:focus, .date-input, .modal-input {
   line-height: 1.75;
 }
 .help-line { min-height: 1em; }
+.help-main-title {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: .5px;
+  line-height: 1.6;
+  text-align: center;
+  transform: translateX(16px);
+}
 /* 【使用步骤】两栏：不再依赖空格对齐，左右各自从同一竖线开始 */
 .help-steps { display: grid; grid-template-columns: auto auto; column-gap: 56px; align-items: start; white-space: normal; }
 .help-step-col { min-width: 0; }
