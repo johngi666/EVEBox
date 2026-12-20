@@ -143,6 +143,10 @@ EVEBox/
 
 ## Changelog
 
+### v6.21 (December 20, 2026)
+
+See README.md changelog for v6.21 (Chinese only).
+
 ### v6.20 (December 16, 2026)
 
 See README.md changelog for v6.20 (Chinese only).

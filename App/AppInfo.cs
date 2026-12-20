@@ -9,16 +9,19 @@ namespace EVEBox.App
         /// <summary>
         /// 当前版本号（发布时修改此处即可）
         /// </summary>
-        public const string Version = "v6.20";
+        public const string Version = "v6.21";
 
         /// <summary>
         /// 更新内容（每行用 \n 换行）
         /// </summary>
         public const string ReleaseNotes =
-            "   - 备份管理新增「备注」列：单击单元格即可编辑，每条备份可单独备注，隐私模式下自动遮蔽\n" +
-            "   - 单个角色 / 账号的配置支持多次备份：同一文件可保留多份，按时间 + 备注区分，不再覆盖\n" +
-            "   - 备份管理的时间列改为显示到秒，方便区分同一角色的多次备份\n" +
-            "   - 还原带时间戳的单文件备份时，自动还原成游戏识别的原始文件名";
+            "   - 全新界面：采用 Desktop Glass 风格毛玻璃透明窗口（.NET 8 + WebView2），透出真实桌面背景\n" +
+            "   - 全局毛玻璃：外观面板新增「卡片不透明度」滑块（0~100%，默认 35%），透光 / 背景模糊 / 主题均可调，主题偏好会记住\n" +
+            "   - 全部功能迁移到新界面：配置同步（备份 / 同步 / 快捷覆盖 / 切换服务器 / 用户备注）、备份管理、配置方案管理、聊天记录、模板导入、星系间距查询、使用说明、操作日志、更新\n" +
+            "   - 备份管理保留 v6.20 的备注列、同一文件多次备份、秒级时间显示\n" +
+            "   - 新毛玻璃 EB 图标；侧栏底部集中放置隐私模式 / 夜间模式 / 舰船标签；移除「舰载扫描」入口\n" +
+            "   - 表格与使用说明居中排版；使用说明操作步骤改为真正的两栏对齐\n" +
+            "   - 保留旧版业务逻辑与 evesync_config.json 配置，旧版 EVE BOX.exe 仍可使用";
 
         /// <summary>
         /// 主程序标准文件名（与 csproj 的 AssemblyName 保持一致）
@@ -28,7 +31,7 @@ namespace EVEBox.App
         /// <summary>
         /// 更新日期
         /// </summary>
-        public const string ReleaseDate = "2026年12月16日";
+        public const string ReleaseDate = "2026年12月20日";
         /// <summary>
         /// 项目主页（Gitee）
         /// </summary>
