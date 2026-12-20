@@ -26,7 +26,7 @@
 		<IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
 
 		<!-- 排除测试目录与工具目录，避免被主项目编译 -->
-		<DefaultItemExcludes>$(DefaultItemExcludes);tests\**;tools\**</DefaultItemExcludes>
+		<DefaultItemExcludes>$(DefaultItemExcludes);tests\**;tools\**;ui\**;EVEBoxGlass\**</DefaultItemExcludes>
 	</PropertyGroup>
 
 	<!--

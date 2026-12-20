@@ -76,3 +76,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\ui\desktop-glass\scrip
 - 原 WinForms 的全部业务逻辑在 .NET 8；壳是 .NET Framework 4.x 编译，无法直接引用，
   需要把业务逻辑抽成独立库、通过桥暴露，或者把壳改成 .NET 8 宿主
 - 文件夹选择、消息提示、托盘、自动更新等原生交互需要另做桥接
+
+
+---
+
+> **方案 A 已落地（2026-12-20）**：当前推荐使用 `EVEBoxGlass/`（.NET 8 宿主，项目引用复用旧业务层，见 `EVEBoxGlass/README.md`）。
+> 本目录（`ui/desktop-glass`）保留为 Desktop Glass 网页壳/页面与 .NET Framework PoC 参考。

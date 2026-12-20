@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.22621.0</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>EVEBoxGlass</RootNamespace>
+    <AssemblyName>EVE BOX Glass</AssemblyName>
+    <ApplicationIcon>..\icon.ico</ApplicationIcon>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <PublishReadyToRun>false</PublishReadyToRun>
+    <PublishTrimmed>false</PublishTrimmed>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3277</MSBuildWarningsAsMessages>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+    <ProjectReference Include="..\EVEBox.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\ui\desktop-glass\app\index.html" LogicalName="site/index.html" />
+    <EmbeddedResource Include="..\ui\desktop-glass\app\app.css" LogicalName="site/app.css" />
+    <EmbeddedResource Include="..\ui\desktop-glass\app\app.js" LogicalName="site/app.js" />
+    <EmbeddedResource Include="..\ui\desktop-glass\assets\web\shell.html" LogicalName="site/_dg/shell.html" />
+    <EmbeddedResource Include="..\ui\desktop-glass\assets\web\shell.css" LogicalName="site/_dg/shell.css" />
+    <EmbeddedResource Include="..\ui\desktop-glass\assets\web\shell.js" LogicalName="site/_dg/shell.js" />
+    <EmbeddedResource Include="..\ui\desktop-glass\assets\web\glass.css" LogicalName="site/_dg/glass.css" />
+    <EmbeddedResource Include="..\ui\desktop-glass\assets\web\page.js" LogicalName="site/_dg/page.js" />
+    <EmbeddedResource Include="..\ui\desktop-glass\assets\web\motion.js" LogicalName="site/_dg/motion.js" />
+  </ItemGroup>
+</Project>
