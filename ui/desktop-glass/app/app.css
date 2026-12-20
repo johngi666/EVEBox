@@ -93,8 +93,8 @@ select, .remark-input, .remark-input:focus, .date-input, .modal-input {
 .tool-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 4px; border-bottom: 1px solid var(--dg-stroke); }
 .tool-row:last-child { border-bottom: 0; }
 .tool-result { margin-top: 12px; white-space: pre-wrap; line-height: 1.7; }
-/* 使用说明：旧版 80 列排版整体水平居中，正文保持左对齐、窗口变窄时自动换行 */
-.help-pre {
+/* 使用说明：说明文档整体水平居中，正文保持左对齐、窗口变窄时自动换行 */
+.help-doc {
   width: fit-content;
   max-width: 100%;
   margin: 0 auto;
@@ -105,6 +105,13 @@ select, .remark-input, .remark-input:focus, .date-input, .modal-input {
   font-size: 12.5px;
   line-height: 1.75;
 }
+.help-line { min-height: 1em; }
+/* 【使用步骤】两栏：不再依赖空格对齐，左右各自从同一竖线开始 */
+.help-steps { display: grid; grid-template-columns: auto auto; column-gap: 56px; align-items: start; white-space: normal; }
+.help-step-col { min-width: 0; }
+.help-step-head { font-weight: 700; margin-bottom: 2px; }
+.help-step-item { padding-left: 1.5em; }
+@media (max-width: 640px) { .help-steps { grid-template-columns: 1fr; row-gap: 8px; } }
 .log-list { padding: 6px 4px; }
 .log-line { font-size: 12.5px; line-height: 1.9; border-bottom: 1px solid var(--dg-stroke); white-space: pre-wrap; word-break: break-word; }
 .log-line:last-child { border-bottom: 0; }

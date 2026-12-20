@@ -797,9 +797,49 @@
   }
 
   // ----- 使用说明 / 日志 / 更新 -----
+  function renderHelp(text) {
+    var host = $('helpContent');
+    host.innerHTML = '';
+    var lines = (text || '').replace(/\r\n/g, '\n').split('\n');
+    var i = 0;
+    while (i < lines.length) {
+      var line = lines[i];
+      if (line.trim() === '【使用步骤】') {
+        host.appendChild(el('div', 'help-line', line));
+        i++;
+        var left = [], right = [];
+        while (i < lines.length && lines[i].trim() !== '' && lines[i].trim().charAt(0) !== '【') {
+          var rawLine = lines[i];
+          var row = rawLine.replace(/^\s+/, '');
+          var parts = row.match(/^(\S.*?)\s{3,}(\S.*)$/);
+          if (parts) {
+            if (parts[1].trim()) left.push(parts[1].trim());
+            if (parts[2].trim()) right.push(parts[2].trim());
+          } else if (/^\s{10,}\S/.test(rawLine)) {
+            right.push(row.trim());
+          } else {
+            left.push(row.trim());
+          }
+          i++;
+        }
+        var grid = el('div', 'help-steps');
+        [left, right].forEach(function (col) {
+          var box = el('div', 'help-step-col');
+          col.forEach(function (txt, idx) {
+            box.appendChild(el('div', idx === 0 ? 'help-step-head' : 'help-step-item', txt));
+          });
+          grid.appendChild(box);
+        });
+        host.appendChild(grid);
+        continue;
+      }
+      host.appendChild(el('div', 'help-line', line === '' ? ' ' : line));
+      i++;
+    }
+  }
   function loadHelp() {
     if (helpLoaded) return;
-    eb('help').then(function (res) { $('helpContent').textContent = res.content || ''; helpLoaded = true; })
+    eb('help').then(function (res) { renderHelp(res.content || ''); helpLoaded = true; })
       .catch(function (e) { $('helpContent').textContent = '加载失败：' + e.message; });
   }
   function loadLogs() {
