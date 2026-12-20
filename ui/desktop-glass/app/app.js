@@ -828,6 +828,16 @@
         i++;
         continue;
       }
+      if (line.trim() === '[开源|免费|安全|透明]') {
+        host.appendChild(el('div', 'help-line help-subtitle', line.trim()));
+        i++;
+        continue;
+      }
+      if (line.trim() === '醉晚月出品') {
+        host.appendChild(el('div', 'help-line help-author', line.trim()));
+        i++;
+        continue;
+      }
       if (line.trim() === '【使用步骤】') {
         host.appendChild(el('div', 'help-line', line));
         i++;
