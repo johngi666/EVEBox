@@ -443,12 +443,11 @@
     $('schemeCount').textContent = '(' + schemeList.length + '个方案)';
     $('schemeParent').textContent = '当前配置文件夹：' + (state.folder || '（未配置）');
     if (!schemeList.length) {
-      var tr = el('tr'), td = el('td', 'empty', '暂无配置方案'); td.colSpan = 9; tr.appendChild(td); body.appendChild(tr); return;
+      var tr = el('tr'), td = el('td', 'empty', '暂无配置方案'); td.colSpan = 8; tr.appendChild(td); body.appendChild(tr); return;
     }
     schemeList.forEach(function (s) {
       var tr = el('tr');
       tr.appendChild(el('td', '', s.name));
-      tr.appendChild(el('td', 'path-cell', s.folderPath));
       tr.appendChild(el('td', 'time', s.lastUsed || '从未'));
       tr.appendChild(cellButton('切换', function () { schemeSwitch(s); }));
       tr.appendChild(cellButton('更新', function () { schemeUpdate(s); }));
