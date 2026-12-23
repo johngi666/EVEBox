@@ -44,8 +44,6 @@ function apply(state){
   $('tx').value=state.transmission+'%';
   $('blur').disabled=flat || (!state.scene && state.engine!=='composition');
   if(!blurDrag){$('blur').value=state.blur;$('px').value=state.blur+' px'}
-  $('engine').textContent=state.forceSolid?'系统限制 · 已使用实底':flat?'实底 · 已关闭透光':state.scene?'内置衬景 · 仅显示自带图片':
-    state.engine==='acrylic'?'系统 Acrylic · 模糊由系统调节':'真实桌面 · 系统实时合成';
   if(first){
     if(state.sceneUrl)$('photo').src=$('soft').src=state.sceneUrl;
     $('app').src='/';
