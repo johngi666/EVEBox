@@ -75,7 +75,7 @@ select, .remark-input, .remark-input:focus, .date-input, .modal-input {
 .modal-mask { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgb(0 0 0 / .38); z-index: 20; padding: 20px; }
 .modal { max-width: 460px; min-width: 320px; }
 .modal-title { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
-.modal-text { font-size: 13px; white-space: pre-wrap; margin-bottom: 14px; line-height: 1.6; }
+.modal-text { font-size: 13px; white-space: pre-wrap; margin-bottom: 14px; line-height: 1.6; overflow-wrap: anywhere; word-break: break-word; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 [hidden] { display: none !important; }
 @media (max-width: 920px) { .tables { grid-template-columns: 1fr; } }
