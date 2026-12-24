@@ -9,19 +9,21 @@ namespace EVEBox.App
         /// <summary>
         /// 当前版本号（发布时修改此处即可）
         /// </summary>
-        public const string Version = "v6.21";
+        public const string Version = "v6.21.1";
 
         /// <summary>
         /// 更新内容（每行用 \n 换行）
         /// </summary>
         public const string ReleaseNotes =
-            "   - 全新界面：采用 Desktop Glass 风格毛玻璃透明窗口（.NET 8 + WebView2），透出真实桌面背景\n" +
-            "   - 全局毛玻璃：外观面板新增「卡片不透明度」滑块（0~100%，默认 0%），透光 / 背景模糊 / 主题均可调，主题偏好会记住\n" +
-            "   - 全部功能迁移到新界面：配置同步（备份 / 同步 / 快捷覆盖 / 切换服务器 / 用户备注）、备份管理、配置方案管理、聊天记录、模板导入、星系间距查询、使用说明、操作日志、更新\n" +
-            "   - 备份管理保留 v6.20 的备注列、同一文件多次备份、秒级时间显示\n" +
-            "   - 新毛玻璃 EB 图标；侧栏底部集中放置隐私模式 / 夜间模式 / 舰船标签；移除「舰载扫描」入口\n" +
-            "   - 表格与使用说明居中排版；使用说明操作步骤改为真正的两栏对齐\n" +
-            "   - 保留旧版业务逻辑与 evesync_config.json 配置，旧版 EVE BOX.exe 仍可使用";
+            "   - 修复：角色名缓存缺失时自动联网查询 ESI 并写回 evesync_config.json\n" +
+            "   - 角色名按配置文件夹所属服务器（曙光 / 晨曦 / 国际服）的数据源查询，避免同一角色 ID 串服查到别的角色名\n" +
+            "   - 角色配置文件表头新增「强制刷新角色名」按钮：忽略缓存重新查询，查询失败的角色保留原缓存名\n" +
+            "   - 修正切换服务器失败时仍改写 LastServer 的问题；自动校正 LastServer 与实际配置文件夹不一致\n" +
+            "   - 配置同步页移除顶部「配置同步」标题卡片\n" +
+            "   - 方案管理隐藏「文件夹」列，不再显示完整路径\n" +
+            "   - 还原确认框中的长路径自动换行，不再超出卡片\n" +
+            "   - 外观设置去掉引擎状态文字\n" +
+            "   - 其余功能与 v6.21 相同";
 
         /// <summary>
         /// 主程序标准文件名（与 csproj 的 AssemblyName 保持一致）
@@ -31,7 +33,7 @@ namespace EVEBox.App
         /// <summary>
         /// 更新日期
         /// </summary>
-        public const string ReleaseDate = "2026年12月20日";
+        public const string ReleaseDate = "2026年12月25日";
         /// <summary>
         /// 项目主页（Gitee）
         /// </summary>
