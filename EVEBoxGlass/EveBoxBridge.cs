@@ -58,6 +58,7 @@ namespace EVEBoxGlass
             {
                 case "state": Reply(id, State()); break;
                 case "scan": Reply(id, Scan()); break;
+                case "refreshCharNames": _ = Task.Run(async () => await RefreshCharNamesAsync(id)); break;
                 case "openFolder": OpenFolder(id); break;
                 case "status": _ = Task.Run(async () => Reply(id, await StatusAsync())); break;
                 case "backupList": Reply(id, BackupList()); break;
@@ -101,6 +102,13 @@ namespace EVEBoxGlass
         object State()
         {
             var cfg = configManager.Config;
+            // 文件夹所属服务器优先：修正历史配置里 LastServer 与实际文件夹不一致的情况
+            ServerInfo folderServer = ServerInfo.GetByFolderPath(cfg.CachedPath ?? "");
+            if (folderServer != null && configManager.GetLastServer() != folderServer.DisplayName)
+            {
+                configManager.SaveLastServer(folderServer.DisplayName);
+                fileListService.UpdateServer(folderServer.DisplayName);
+            }
             return new Dictionary<string, object>
             {
                 ["folder"] = cfg.CachedPath ?? "",
@@ -144,6 +152,32 @@ namespace EVEBoxGlass
             return new Dictionary<string, object> { ["folder"] = folder, ["users"] = userList, ["chars"] = charList };
         }
 
+        async Task RefreshCharNamesAsync(int id)
+        {
+            try
+            {
+                string folder = configManager.Config.CachedPath ?? "";
+                var (_, chars) = fileListService.ScanFolder(folder);
+                var ids = chars.Select(c => c.CharacterId).Distinct().ToList();
+                var names = new Dictionary<string, string>();
+                var failed = new List<string>();
+                if (ids.Count > 0)
+                {
+                    // 强制刷新：忽略缓存重新联网查询（失败的角色保留旧缓存名，不被清空）
+                    ServerInfo folderServer = ServerInfo.GetByFolderPath(folder);
+                    var got = await fileListService.BatchQueryCharacterNamesAsync(ids, (cid, name) => { }, folderServer, true);
+                    foreach (var cid in ids)
+                    {
+                        if (got.TryGetValue(cid, out var n) && !string.IsNullOrEmpty(n) && n != cid) names[cid] = n;
+                        else failed.Add(cid);
+                    }
+                    if (names.Count > 0) configManager.Save();
+                }
+                Reply(id, new { folder = folder, names = names, failed = failed });
+            }
+            catch (Exception ex) { Error(id, ex.Message); }
+        }
+
         void StartNameResolution(List<string> ids, string folder)
         {
             List<string> toQuery;
@@ -158,7 +192,9 @@ namespace EVEBoxGlass
                 var failed = new List<string>();
                 try
                 {
-                    await fileListService.BatchQueryCharacterNamesAsync(toQuery, (cid, name) => { });
+                    // 角色名按当前配置文件夹所属服务器查询（v6.21.1：LastServer 可能与文件夹不一致）
+                    ServerInfo folderServer = ServerInfo.GetByFolderPath(folder);
+                    await fileListService.BatchQueryCharacterNamesAsync(toQuery, (cid, name) => { }, folderServer);
                     foreach (var id in toQuery)
                     {
                         string n = CharacterCacheManager.GetCachedName(id);
