@@ -17,7 +17,21 @@
   }
   window.addEventListener('message', function (e) {
     var d = e.data;
-    if (!d || d.eb !== 1 || !d.id) return;
+    if (!d || d.eb !== 1) return;
+    if (d.event === 'charNames') {
+      var r = d.result || {};
+      if (scan && r.folder && scan.folder === r.folder) {
+        (scan.chars || []).forEach(function (c) {
+          if (r.names && r.names[c.id]) c.name = r.names[c.id];
+          else if (r.failed && r.failed.indexOf(c.id) >= 0 && (!c.name || c.name === '查询中...')) c.name = c.id;
+        });
+        if (currentPage === 'sync') renderTables();
+      } else if (state.folder && r.folder === state.folder) {
+        refreshSync();
+      }
+      return;
+    }
+    if (!d.id) return;
     var p = pending[d.id];
     if (!p) return;
     delete pending[d.id];
