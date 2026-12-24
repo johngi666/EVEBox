@@ -173,6 +173,7 @@ namespace EVEBoxGlass
                     }
                     if (names.Count > 0) configManager.Save();
                 }
+                logService.Log("查询角色名", "强制刷新", $"成功 {names.Count} 个，失败 {failed.Count} 个");
                 Reply(id, new { folder = folder, names = names, failed = failed });
             }
             catch (Exception ex) { Error(id, ex.Message); }
@@ -187,6 +188,7 @@ namespace EVEBoxGlass
                 foreach (var id in toQuery) resolvingNames.Add(id);
             }
             if (toQuery.Count == 0) return;
+            logService.Log("查询角色名", $"开始查询 {toQuery.Count} 个角色", "");
             Task.Run(async () =>
             {
                 var failed = new List<string>();
@@ -216,6 +218,7 @@ namespace EVEBoxGlass
                         string n = CharacterCacheManager.GetCachedName(id);
                         if (!string.IsNullOrEmpty(n)) names[id] = n;
                     }
+                    logService.Log("查询角色名", $"查询完成：成功 {names.Count} 个，失败 {failed.Count} 个", "");
                     lock (nameResolveLock) { foreach (var id in toQuery) resolvingNames.Remove(id); }
                     Send(JsonSerializer.Serialize(new
                     {
@@ -235,10 +238,11 @@ namespace EVEBoxGlass
                 if (Directory.Exists(folder))
                 {
                     Process.Start(new ProcessStartInfo { FileName = "explorer.exe", Arguments = "\"" + folder + "\"", UseShellExecute = true });
+                    logService.Log("打开配置文件夹", "成功", folder);
                 }
                 Reply(id, new { });
             }
-            catch (Exception ex) { Error(id, ex.Message); }
+            catch (Exception ex) { logService.Log("打开配置文件夹", "失败", ex.Message); Error(id, ex.Message); }
         }
 
         // ---------------- 备份管理 ----------------
@@ -305,10 +309,11 @@ namespace EVEBoxGlass
                 string full = Path.Combine(folder, fileName);
                 if (!File.Exists(full)) { Error(id, "文件不存在：" + fileName); return; }
                 var result = backupCore.BackupSingleFile(full, configManager.GetBackupPath());
-                if (!result.Success) { Error(id, result.Message); return; }
+                if (!result.Success) { logService.Log("备份单个文件", "失败", result.Message); Error(id, result.Message); return; }
+                logService.Log("备份单个文件", "成功", Path.GetFileName(result.Path));
                 Reply(id, new { path = result.Path, name = Path.GetFileName(result.Path) });
             }
-            catch (Exception ex) { Error(id, ex.Message); }
+            catch (Exception ex) { logService.Log("备份单个文件", "失败", ex.Message); Error(id, ex.Message); }
         }
 
         void BackupNow(int id)
@@ -321,13 +326,15 @@ namespace EVEBoxGlass
                     Error(id, "请先选择有效的EVE配置文件夹");
                     return;
                 }
+                logService.Log("备份", "开始", folder);
                 var result = backupCore.BackupWholeFolder(folder,
-                    bp => fileSyncManager.BackupFolder(folder, null, bp),
+                    bp => fileSyncManager.BackupFolder(folder, msg => logService.Log("备份", msg, ""), bp),
                     configManager.GetBackupPath());
-                if (!result.Success) { Error(id, result.Message); return; }
+                if (!result.Success) { logService.Log("备份", "失败", result.Message); Error(id, result.Message); return; }
+                logService.Log("备份", "成功", result.Path);
                 Reply(id, new { path = result.Path, name = Path.GetFileName(result.Path) });
             }
-            catch (Exception ex) { Error(id, ex.Message); }
+            catch (Exception ex) { logService.Log("备份", "失败", ex.Message); Error(id, ex.Message); }
         }
 
         void RestoreBackup(int id, JsonElement data)
@@ -337,13 +344,13 @@ namespace EVEBoxGlass
                 string name = Str(data, "name");
                 bool force = Bool(data, "force");
                 var b = FindBackup(name);
-                if (b == null) { Error(id, "备份不存在：" + name); return; }
+                if (b == null) { logService.Log("还原备份", "失败", "备份不存在：" + name); Error(id, "备份不存在：" + name); return; }
 
                 var item = new BackupItem { Name = b.Name, Path = b.Path, IsFile = b.IsFile, CreatedAt = b.CreatedAt };
 
                 if (BackupCore.RequiresClientClosed(item) && EveClientGuard.IsClientRunning())
                 {
-                    if (!force) { Reply(id, new { needCloseClient = true }); return; }
+                    if (!force) { logService.Log("还原备份", "等待关闭客户端", name); Reply(id, new { needCloseClient = true }); return; }
                     EveClientGuard.KillAllClients();
                     Thread.Sleep(1000);
                 }
@@ -356,10 +363,11 @@ namespace EVEBoxGlass
                 }
 
                 var result = backupCore.Restore(item, target, (s, d) => fileSyncManager.CopyDirectory(s, d));
-                if (!result.Success) { Error(id, result.Message); return; }
+                if (!result.Success) { logService.Log("还原备份", "失败", result.Message); Error(id, result.Message); return; }
+                logService.Log("还原备份", "成功", name + " → " + target);
                 Reply(id, new { restored = true, name = name });
             }
-            catch (Exception ex) { Error(id, ex.Message); }
+            catch (Exception ex) { logService.Log("还原备份", "失败", ex.Message); Error(id, ex.Message); }
         }
 
         void DeleteBackup(int id, JsonElement data)
@@ -368,20 +376,22 @@ namespace EVEBoxGlass
             {
                 string name = Str(data, "name");
                 var b = FindBackup(name);
-                if (b == null) { Error(id, "备份不存在：" + name); return; }
-                if (!RecycleBin.ShanChu(b.Path, out string error)) { Error(id, error); return; }
+                if (b == null) { logService.Log("删除备份", "失败", "备份不存在：" + name); Error(id, "备份不存在：" + name); return; }
+                if (!RecycleBin.ShanChu(b.Path, out string error)) { logService.Log("删除备份", "失败", error); Error(id, error); return; }
+                logService.Log("删除备份", "成功", "已移入回收站: " + name);
                 configManager.RemoveBackupRemark(b.Name);
                 configManager.FlushSave();
                 Reply(id, new { deleted = true, name = name });
             }
-            catch (Exception ex) { Error(id, ex.Message); }
+            catch (Exception ex) { logService.Log("删除备份", "失败", ex.Message); Error(id, ex.Message); }
         }
 
         void DeleteAllBackups(int id)
         {
             try
             {
-                int count = fileSyncManager.DeleteAllBackups(null, configManager.GetBackupPath());
+                int count = fileSyncManager.DeleteAllBackups(msg => logService.Log("删除备份", msg, ""), configManager.GetBackupPath());
+                logService.Log("删除备份", "成功", $"删除了 {count} 个备份");
                 if (count > 0)
                 {
                     configManager.ClearBackupRemarks();
@@ -389,7 +399,7 @@ namespace EVEBoxGlass
                 }
                 Reply(id, new { deleted = count });
             }
-            catch (Exception ex) { Error(id, ex.Message); }
+            catch (Exception ex) { logService.Log("删除备份", "失败", ex.Message); Error(id, ex.Message); }
         }
 
         void SaveBackupRemark(int id, JsonElement data)
@@ -401,9 +411,10 @@ namespace EVEBoxGlass
                 if (string.IsNullOrEmpty(name)) { Error(id, "缺少备份名"); return; }
                 configManager.SaveBackupRemark(name, remark);
                 configManager.FlushSave();
+                logService.Log("备份备注", string.IsNullOrEmpty(remark.Trim()) ? "删除" : "更新", name + " → " + remark.Trim());
                 Reply(id, new { saved = true, remark = remark.Trim() });
             }
-            catch (Exception ex) { Error(id, ex.Message); }
+            catch (Exception ex) { logService.Log("备份备注", "失败", ex.Message); Error(id, ex.Message); }
         }
 
         void ShowBackup(int id, JsonElement data)
@@ -412,12 +423,13 @@ namespace EVEBoxGlass
             {
                 string name = Str(data, "name");
                 var b = FindBackup(name);
-                if (b == null) { Error(id, "备份不存在：" + name); return; }
+                if (b == null) { logService.Log("打开备份位置", "失败", "备份不存在：" + name); Error(id, "备份不存在：" + name); return; }
                 string path = b.IsFile ? Path.GetDirectoryName(b.Path) : b.Path;
                 Process.Start(new ProcessStartInfo { FileName = "explorer.exe", Arguments = "\"" + path + "\"", UseShellExecute = true });
+                logService.Log("打开备份位置", "成功", name);
                 Reply(id, new { shown = true });
             }
-            catch (Exception ex) { Error(id, ex.Message); }
+            catch (Exception ex) { logService.Log("打开备份位置", "失败", ex.Message); Error(id, ex.Message); }
         }
 
         async Task<Dictionary<string, int>> StatusAsync()

@@ -111,11 +111,13 @@ namespace EVEBoxGlass
                         string downloadUrl = root.TryGetProperty("downloadUrl", out var d) ? (d.GetString() ?? "") : "";
                         string notes = root.TryGetProperty("notes", out var n) ? (n.GetString() ?? "") : "";
                         bool newer = VersionNumber.GengXin(remote, AppInfo.Version);
+                        logService.Log("版本检查", "成功", "最新版本 " + remote);
                         Reply(id, new { latest = remote, current = AppInfo.Version, isNewer = newer, downloadUrl, notes });
                         return;
                     }
                     catch (Exception ex) { lastError = ex.Message; }
                 }
+                logService.Log("版本检查", "失败", lastError ?? "网络不可用");
                 Error(id, "检查更新失败：" + (lastError ?? "网络不可用"));
             }
             catch (Exception ex) { Error(id, ex.Message); }
@@ -207,6 +209,7 @@ namespace EVEBoxGlass
                 if (from.Id == to.Id) { Error(id, "起点和终点是同一个星系。"); return; }
                 double ly = SystemDistanceCalculator.JiSuanGuangNian(from, to);
                 double mi = SystemDistanceCalculator.JiSuanMi(from, to);
+                logService.Log("星系间距查询", "完成", $"{from.Name} → {to.Name}：{ly:0.##} 光年");
                 Reply(id, new
                 {
                     from = new { id = from.Id, name = from.Name, security = from.Security },
@@ -684,7 +687,7 @@ namespace EVEBoxGlass
                 logService.Log("单文件同步", "完成", fileName + " → " + count + " 个目标");
                 Reply(id, new { count, total = targetPaths.Count, message = "同步完成，共同步 " + count + " 个文件" });
             }
-            catch (Exception ex) { Error(id, "同步失败：" + ex.Message); }
+            catch (Exception ex) { logService.Log("单文件同步", "失败", ex.Message); Error(id, "同步失败：" + ex.Message); }
         }
 
         void SyncAll(int id, JsonElement data)
@@ -701,7 +704,7 @@ namespace EVEBoxGlass
                 logService.Log("快捷覆盖", "完成", folder);
                 Reply(id, new { message = "完整覆盖完成！" });
             }
-            catch (Exception ex) { Error(id, "覆盖失败：" + ex.Message); }
+            catch (Exception ex) { logService.Log("快捷覆盖", "失败", ex.Message); Error(id, "覆盖失败：" + ex.Message); }
         }
 
         // ---------------- 查看聊天记录 ----------------
@@ -834,8 +837,10 @@ namespace EVEBoxGlass
         {
             try
             {
-                configManager.SavePrivacyMode(Bool(data, "enabled"));
+                bool enabled = Bool(data, "enabled");
+                configManager.SavePrivacyMode(enabled);
                 configManager.FlushSave();
+                logService.Log("隐私模式", enabled ? "开启" : "关闭", "");
                 Reply(id, new { saved = true });
             }
             catch (Exception ex) { Error(id, ex.Message); }

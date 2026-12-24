@@ -12,10 +12,10 @@
     <Description>EVE BOX 配置同步工具</Description>
     <Company>醉晚月</Company>
     <Copyright>Copyright © 2026 醉晚月</Copyright>
-    <Version>6.21.1</Version>
-    <FileVersion>6.21.1.0</FileVersion>
-    <AssemblyVersion>6.21.1.0</AssemblyVersion>
-    <InformationalVersion>6.21.1</InformationalVersion>
+    <Version>6.21.2</Version>
+    <FileVersion>6.21.2.0</FileVersion>
+    <AssemblyVersion>6.21.2.0</AssemblyVersion>
+    <InformationalVersion>6.21.2</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationIcon>..\icon.ico</ApplicationIcon>
     <PublishSingleFile>true</PublishSingleFile>

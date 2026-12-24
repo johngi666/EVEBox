@@ -1,6 +1,6 @@
 {
-    "version": "v6.21.1",
-    "downloadUrl": "https://gitee.com/minisangel/EVEBox/releases/download/v6.21.1/EVEBOX_v6.21.1.zip",
+    "version": "v6.21.2",
+    "downloadUrl": "https://gitee.com/minisangel/EVEBox/releases/download/v6.21.2/EVEBOX_v6.21.2.zip",
     "url": "https://github.com/johngi666/EVEBox/releases/latest",
-    "notes": "修复角色名联网查询：缓存缺失时自动查询、按配置文件夹所属服务器数据源查询、新增「强制刷新角色名」按钮；修正 LastServer 与文件夹不一致；配置同步页移除标题卡片；方案管理隐藏文件夹列；还原确认框长路径换行；外观设置去掉引擎状态文字"
+    "notes": "操作日志补全：备份、还原、删除、备份备注、隐私模式、打开配置文件夹、版本检查、星系间距查询、角色名查询与强制刷新、同步失败等操作都会记入操作日志；其余与 v6.21.1 相同"
 }
