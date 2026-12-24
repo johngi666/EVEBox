@@ -600,9 +600,6 @@ namespace EVEBoxGlass
             {
                 string server = Str(data, "server");
                 if (!ServerInfo.All.Any(s => s.DisplayName == server)) { Error(id, "未知服务器"); return; }
-                configManager.SaveLastServer(server);
-                configManager.FlushSave();
-                fileListService.UpdateServer(server);
 
                 var finder = new ConfigFolderFinder(ServerInfo.ToKeywordMap(), null, null);
                 string path = Str(data, "path");
@@ -616,9 +613,14 @@ namespace EVEBoxGlass
                 {
                     found = finder.QuickFind(server);
                 }
+                // 只有真正找到文件夹才切换服务器；找不到时不能先把 LastServer 改掉（否则会和旧文件夹不一致）
                 if (string.IsNullOrEmpty(found)) { Reply(id, new { found = false, server }); return; }
+                ServerInfo folderServer = ServerInfo.GetByFolderPath(found);
+                string actualServer = folderServer != null ? folderServer.DisplayName : server;
+                configManager.SaveLastServer(actualServer);
                 configManager.SaveCachedPath(found);
                 configManager.FlushSave();
+                fileListService.UpdateServer(actualServer);
                 logService.Log("切换服务器", "成功找到配置", found);
                 Reply(id, new { found = true, server, folder = found });
             }
@@ -634,6 +636,12 @@ namespace EVEBoxGlass
                 var finder = new ConfigFolderFinder(ServerInfo.ToKeywordMap(), null, null);
                 if (!finder.IsValidFolder(path)) { Error(id, "选择的文件夹不是有效的EVE配置文件夹"); return; }
                 string server = Str(data, "server");
+                // 文件夹路径能判断服务器时以路径为准，避免选错服务器导致角色名查询用了别的数据源
+                ServerInfo folderServer = ServerInfo.GetByFolderPath(path);
+                if (folderServer != null)
+                {
+                    server = folderServer.DisplayName;
+                }
                 if (!string.IsNullOrEmpty(server) && ServerInfo.All.Any(s => s.DisplayName == server))
                 {
                     configManager.SaveLastServer(server);
@@ -642,7 +650,7 @@ namespace EVEBoxGlass
                 configManager.SaveCachedPath(path);
                 configManager.FlushSave();
                 logService.Log("手动选择文件夹", "成功", path);
-                Reply(id, new { folder = path });
+                Reply(id, new { folder = path, server = configManager.GetLastServer() });
             }
             catch (Exception ex) { Error(id, ex.Message); }
         }
