@@ -29,7 +29,9 @@ select { font: inherit; color: var(--dg-ink); background: rgb(var(--dg-plate) / 
 .tables { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-height: 0; flex: 1; }
 .table-card { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .backup-card { flex: 1; }
-.table-title { font-weight: 700; margin-bottom: 8px; }
+.table-title { font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; gap: 10px; }
+.refresh-names { margin-left: auto; font-weight: 500; }
+.refresh-names:disabled { opacity: .55; }
 .table-wrap { overflow: auto; min-height: 0; flex: 1; }
 table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 th { text-align: center; font-weight: 600; color: var(--dg-muted); padding: 4px 6px; border-bottom: 1px solid var(--dg-stroke); white-space: nowrap; }
