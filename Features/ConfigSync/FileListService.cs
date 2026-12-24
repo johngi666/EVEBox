@@ -101,7 +101,9 @@ namespace EVEBox.Features.ConfigSync
 
         public async Task<Dictionary<string, string>> BatchQueryCharacterNamesAsync(
             List<string> ids,
-            Action<int, string> onNameReceived)
+            Action<int, string> onNameReceived,
+            ServerInfo serverOverride = null,
+            bool force = false)
         {
             var result = new Dictionary<string, string>();
             int batchSize = 20;
@@ -109,7 +111,7 @@ namespace EVEBox.Features.ConfigSync
             var idsToQuery = new List<string>();
             foreach (var id in ids)
             {
-                string cachedName = CharacterCacheManager.GetCachedName(id);
+                string cachedName = force ? null : CharacterCacheManager.GetCachedName(id);
                 if (!string.IsNullOrEmpty(cachedName))
                 {
                     result[id] = cachedName;
@@ -130,7 +132,8 @@ namespace EVEBox.Features.ConfigSync
             for (int i = 0; i < idsToQuery.Count; i += batchSize)
             {
                 var batch = idsToQuery.Skip(i).Take(batchSize).ToList();
-                var tasks = batch.Select(id => QueryCharacterNameAsync(id, onNameReceived));
+                var server = serverOverride ?? ServerInfo.GetByDisplayName(_currentServer);
+                var tasks = batch.Select(id => QueryCharacterNameAsync(id, onNameReceived, server));
                 var batchResults = await Task.WhenAll(tasks);
 
                 foreach (var kvp in batchResults)
@@ -151,14 +154,14 @@ namespace EVEBox.Features.ConfigSync
 
         private async Task<KeyValuePair<string, string>> QueryCharacterNameAsync(
             string charId,
-            Action<int, string> onNameReceived)
+            Action<int, string> onNameReceived,
+            ServerInfo server)
         {
             const int maxRetries = 1;
             for (int attempt = 0; attempt <= maxRetries; attempt++)
             {
                 try
                 {
-                    ServerInfo server = ServerInfo.GetByDisplayName(_currentServer);
                     string url = $"{server.EsiBaseUrl}/latest/characters/{charId}/?datasource={server.DataSource}";
 
                     using var request = new HttpRequestMessage(HttpMethod.Get, url);
