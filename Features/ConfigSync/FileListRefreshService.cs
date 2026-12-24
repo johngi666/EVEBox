@@ -117,7 +117,8 @@ namespace EVEBox.Features.ConfigSync
                         (characterId, characterName) =>
                         {
                             UpdateCharacterNameInList(characterId, characterName, updateCharGrid);
-                        }
+                        },
+                        ServerInfo.GetByFolderPath(currentFolder)
                     );
 
                     CharacterCacheManager.SaveNames(names);
