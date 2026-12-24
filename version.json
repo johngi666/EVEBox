@@ -1,6 +1,6 @@
 {
-    "version":  "v6.21",
-    "downloadUrl":  "https://gitee.com/minisangel/EVEBox/releases/download/v6.21/EVEBOX_v6.21.zip",
-    "url":  "https://github.com/johngi666/EVEBox/releases/latest",
-    "notes":  "全新界面：采用 Desktop Glass 风格毛玻璃透明窗口（.NET 8 + WebView2），透出真实桌面背景；全局毛玻璃：外观面板新增「卡片不透明度」滑块（0~100%，默认 0%），透光 / 背景模糊 / 主题均可调，主题偏好会记住；全部功能迁移到新界面：配置同步（备份 / 同步 / 快捷覆盖 / 切换服务器 / 用户备注）、备份管理、配置方案管理、聊天记录、模板导入、星系间距查询、使用说明、操作日志、更新；备份管理保留 v6.20 的备注列、同一文件多次备份、秒级时间显示；新毛玻璃 EB 图标；侧栏底部集中放置隐私模式 / 夜间模式 / 舰船标签；移除「舰载扫描」入口；表格与使用说明居中排版；使用说明操作步骤改为真正的两栏对齐；保留旧版业务逻辑与 evesync_config.json 配置，旧版 EVE BOX.exe 仍可使用"
+    "version": "v6.21.1",
+    "downloadUrl": "https://gitee.com/minisangel/EVEBox/releases/download/v6.21.1/EVEBOX_v6.21.1.zip",
+    "url": "https://github.com/johngi666/EVEBox/releases/latest",
+    "notes": "修复角色名联网查询：缓存缺失时自动查询、按配置文件夹所属服务器数据源查询、新增「强制刷新角色名」按钮；修正 LastServer 与文件夹不一致；配置同步页移除标题卡片；方案管理隐藏文件夹列；还原确认框长路径换行；外观设置去掉引擎状态文字"
 }
