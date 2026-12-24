@@ -30,6 +30,8 @@ namespace EVEBoxGlass
         readonly BackupCore backupCore = new BackupCore();
         readonly HttpClient http;
         readonly object sendLock = new object();
+        readonly object nameResolveLock = new object();
+        readonly HashSet<string> resolvingNames = new HashSet<string>(StringComparer.Ordinal);
 
         public EveBoxBridge(Action<string> send, ConfigManager configManager, FileListService fileListService, HttpClient http)
         {
@@ -124,14 +126,69 @@ namespace EVEBoxGlass
                 ["fileName"] = u.FileName,
                 ["time"] = u.ModifyTime.ToString("MM-dd HH:mm")
             }).ToList();
+            // 缓存里没有名字的角色：先显示“查询中...”，后台联网查 ESI 角色名，查到后通过 charNames 事件推给页面
+            var missingIds = chars
+                .Where(c => string.IsNullOrEmpty(c.CharacterName) || c.CharacterName == c.CharacterId)
+                .Select(c => c.CharacterId)
+                .Distinct()
+                .ToList();
+            var missingSet = new HashSet<string>(missingIds, StringComparer.Ordinal);
             var charList = chars.Select(c => new Dictionary<string, object>
             {
                 ["id"] = c.CharacterId,
-                ["name"] = c.CharacterName,
+                ["name"] = missingSet.Contains(c.CharacterId) ? "查询中..." : c.CharacterName,
                 ["fileName"] = c.FileName,
                 ["time"] = c.ModifyTime.ToString("MM-dd HH:mm")
             }).ToList();
+            if (missingIds.Count > 0) StartNameResolution(missingIds, folder);
             return new Dictionary<string, object> { ["folder"] = folder, ["users"] = userList, ["chars"] = charList };
+        }
+
+        void StartNameResolution(List<string> ids, string folder)
+        {
+            List<string> toQuery;
+            lock (nameResolveLock)
+            {
+                toQuery = ids.Where(x => !resolvingNames.Contains(x)).ToList();
+                foreach (var id in toQuery) resolvingNames.Add(id);
+            }
+            if (toQuery.Count == 0) return;
+            Task.Run(async () =>
+            {
+                var failed = new List<string>();
+                try
+                {
+                    await fileListService.BatchQueryCharacterNamesAsync(toQuery, (cid, name) => { });
+                    foreach (var id in toQuery)
+                    {
+                        string n = CharacterCacheManager.GetCachedName(id);
+                        if (!string.IsNullOrEmpty(n) && n != id) continue;
+                        failed.Add(id);
+                    }
+                    configManager.Save();
+                }
+                catch
+                {
+                    failed = toQuery.ToList();
+                }
+                finally
+                {
+                    var names = new Dictionary<string, string>();
+                    foreach (var id in toQuery)
+                    {
+                        if (failed.Contains(id)) continue;
+                        string n = CharacterCacheManager.GetCachedName(id);
+                        if (!string.IsNullOrEmpty(n)) names[id] = n;
+                    }
+                    lock (nameResolveLock) { foreach (var id in toQuery) resolvingNames.Remove(id); }
+                    Send(JsonSerializer.Serialize(new
+                    {
+                        eb = 1,
+                        @event = "charNames",
+                        result = new { folder = folder, names = names, failed = failed }
+                    }));
+                }
+            });
         }
 
         void OpenFolder(int id)
