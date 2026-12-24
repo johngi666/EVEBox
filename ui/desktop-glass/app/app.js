@@ -354,6 +354,26 @@
         });
       }).catch(function (e) { toast('选择失败：' + e.message); });
     });
+    $('btnRefreshNames').addEventListener('click', function () {
+      var btn = this;
+      if (btn.disabled) return;
+      btn.disabled = true;
+      var oldText = btn.textContent;
+      btn.textContent = '查询中…';
+      eb('refreshCharNames', {}, 120000).then(function (r) {
+        r = r || {};
+        var names = r.names || {}, failed = r.failed || [];
+        if (r.folder && scan.folder && r.folder !== scan.folder) { refreshSync(); }
+        (scan.chars || []).forEach(function (c) {
+          if (names[c.id]) c.name = names[c.id];
+          else if (failed.indexOf(c.id) >= 0 && (!c.name || c.name === '查询中...')) c.name = c.id;
+        });
+        renderTables();
+        var okCount = Object.keys(names).length;
+        toast('角色名已强制刷新：成功 ' + okCount + ' 个' + (failed.length ? '，失败 ' + failed.length + ' 个' : ''));
+      }).catch(function (e) { toast('刷新角色名失败：' + e.message); })
+        .then(function () { btn.disabled = false; btn.textContent = oldText; });
+    });
     $('btnQuickCover').addEventListener('click', function () {
       confirmDialog('确认覆盖', '确定要执行快捷覆盖吗？\n\n将用当前最新的配置文件覆盖所有其他配置文件。\n建议先点击「备份当前配置」进行备份。', '覆盖').then(function (ok) {
         if (!ok) return;
