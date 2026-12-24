@@ -55,6 +55,21 @@ namespace EVEBox.Common.Config
         }
 
         /// <summary>
+        /// 按配置文件夹路径判断所属服务器（路径包含服务器关键字，如 infinity/serenity/tranquility）。
+        /// 无法判断时返回 null。角色名查询等必须按文件夹对应服务器取数据源，不能只信 LastServer。
+        /// </summary>
+        public static ServerInfo GetByFolderPath(string folderPath)
+        {
+            if (string.IsNullOrEmpty(folderPath)) return null;
+            string p = folderPath.ToLowerInvariant();
+            foreach (var s in All)
+            {
+                if (p.Contains(s.Keyword)) return s;
+            }
+            return null;
+        }
+
+        /// <summary>
         /// 按数据源 key 查找服务器（infinity/serenity/tranquility，未知回退到曙光服）
         /// </summary>
         public static ServerInfo GetByDataSource(string dataSource)
